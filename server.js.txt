@@ -1,0 +1,74 @@
+// Server trung gian — ký chữ ký Shopee API
+const express = require('express');
+const crypto  = require('crypto');
+const axios   = require('axios');
+const cors    = require('cors');
+
+const app        = express();
+const BASE_URL   = 'https://partner.shopeemobile.com';
+const PARTNER_ID  = parseInt(process.env.PARTNER_ID);
+const PARTNER_KEY = process.env.PARTNER_KEY;
+
+app.use(cors());
+app.use(express.json());
+
+// Tạo chữ ký bảo mật cho mỗi request
+function sign(path, ts, token, shopId) {
+  const base = `${PARTNER_ID}${path}${ts}${token}${shopId}`;
+  return crypto.createHmac('sha256', PARTNER_KEY).update(base).digest('hex');
+}
+
+// Kiểm tra server còn sống (quan trọng!)
+app.get('/health', (req, res) => res.json({ status: 'ok' }));
+
+// Lấy danh sách đơn hàng
+app.get('/api/orders', async (req, res) => {
+  const { shopId, accessToken, days = 14 } = req.query;
+  const ts   = Math.floor(Date.now() / 1000);
+  const path = '/api/v2/order/get_order_list';
+  try {
+    const { data } = await axios.get(BASE_URL + path, { params: {
+      partner_id: PARTNER_ID, shop_id: parseInt(shopId),
+      access_token: accessToken, timestamp: ts,
+      sign: sign(path, ts, accessToken, shopId),
+      page_size: 100, time_range_field: 'create_time',
+      time_from: ts - 86400 * parseInt(days), time_to: ts,
+    }});
+    res.json(data);
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// Lấy danh sách sản phẩm
+app.get('/api/products', async (req, res) => {
+  const { shopId, accessToken } = req.query;
+  const ts   = Math.floor(Date.now() / 1000);
+  const path = '/api/v2/product/get_item_list';
+  try {
+    const { data } = await axios.get(BASE_URL + path, { params: {
+      partner_id: PARTNER_ID, shop_id: parseInt(shopId),
+      access_token: accessToken, timestamp: ts,
+      sign: sign(path, ts, accessToken, shopId),
+      offset: 0, page_size: 50, item_status: 'NORMAL',
+    }});
+    res.json(data);
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// Lấy thông tin shop
+app.get('/api/shop', async (req, res) => {
+  const { shopId, accessToken } = req.query;
+  const ts   = Math.floor(Date.now() / 1000);
+  const path = '/api/v2/shop/get_shop_info';
+  try {
+    const { data } = await axios.get(BASE_URL + path, { params: {
+      partner_id: PARTNER_ID, shop_id: parseInt(shopId),
+      access_token: accessToken, timestamp: ts,
+      sign: sign(path, ts, accessToken, shopId),
+    }});
+    res.json(data);
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+app.listen(process.env.PORT || 3001, () =>
+  console.log('✅ Shopee Proxy Server đang chạy!')
+);
