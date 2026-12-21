@@ -1,0 +1,118 @@
+[
+  {
+    "id": "giay-trail-grip",
+    "name": "Giày chạy trail Grip X2",
+    "category": "chay-trail",
+    "price": 1890000,
+    "oldPrice": 2290000,
+    "emoji": "👟",
+    "color": "#e8f0e3",
+    "sizes": [
+      "39",
+      "40",
+      "41",
+      "42",
+      "43",
+      "44"
+    ],
+    "stock": 25,
+    "description": "Đế gai sâu 5mm bám tốt trên đá ướt và đường đất. Mũi giày chống va đập, upper lưới thoáng khí, nhanh khô khi lội suối."
+  },
+  {
+    "id": "vest-nuoc-12l",
+    "name": "Vest nước chạy trail 12L",
+    "category": "chay-trail",
+    "price": 1250000,
+    "emoji": "🎽",
+    "color": "#e3ecf3",
+    "sizes": [
+      "S/M",
+      "L/XL"
+    ],
+    "stock": 18,
+    "description": "Dung tích 12L, kèm 2 bình mềm 500ml. Nhiều túi trước ngực để gel và điện thoại, ôm sát không xóc khi chạy đổ dốc."
+  },
+  {
+    "id": "gay-trekking-carbon",
+    "name": "Gậy trekking carbon gấp 3 khúc (cặp)",
+    "category": "leo-nui",
+    "price": 990000,
+    "emoji": "🥢",
+    "color": "#f3ece3",
+    "sizes": [
+      "110-130cm"
+    ],
+    "stock": 30,
+    "description": "Thân carbon nhẹ 210g/chiếc, khóa bật nhanh, tay cầm EVA chống trượt. Gấp gọn 38cm, nhét vừa vest chạy."
+  },
+  {
+    "id": "balo-leo-nui-40l",
+    "name": "Balo leo núi 40L chống nước",
+    "category": "leo-nui",
+    "price": 1490000,
+    "oldPrice": 1690000,
+    "emoji": "🎒",
+    "color": "#efe3e3",
+    "sizes": [
+      "40L"
+    ],
+    "stock": 12,
+    "description": "Khung lưng thoáng khí, đai hông trợ lực, kèm áo trùm mưa. Phù hợp trekking 2–3 ngày như Tà Xùa, Lảo Thẩn, Fansipan."
+  },
+  {
+    "id": "ao-gio-3-lop",
+    "name": "Áo khoác gió 3 lớp chống nước",
+    "category": "leo-nui",
+    "price": 1650000,
+    "emoji": "🧥",
+    "color": "#e3eef0",
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "stock": 20,
+    "description": "Chống nước 10.000mm, thoát hơi tốt, mũ trùm điều chỉnh được. Gấp nhỏ gọn bằng chai nước."
+  },
+  {
+    "id": "den-pin-doi-dau",
+    "name": "Đèn pin đội đầu 450 lumen",
+    "category": "phu-kien",
+    "price": 450000,
+    "emoji": "🔦",
+    "color": "#f3f0e3",
+    "sizes": [
+      "Freesize"
+    ],
+    "stock": 40,
+    "description": "Sạc USB-C, 4 chế độ sáng, chống nước IPX6. Pin đủ cho cả đêm chạy ultra hoặc leo núi săn mây lúc rạng sáng."
+  },
+  {
+    "id": "tat-chay-trail",
+    "name": "Tất chạy trail cổ trung (2 đôi)",
+    "category": "phu-kien",
+    "price": 190000,
+    "emoji": "🧦",
+    "color": "#ece3f0",
+    "sizes": [
+      "S (35-39)",
+      "L (40-45)"
+    ],
+    "stock": 60,
+    "description": "Sợi Merino pha, chống phồng rộp, khử mùi. Cổ trung chặn sỏi đá lọt vào giày."
+  },
+  {
+    "id": "binh-mem-500",
+    "name": "Bình nước mềm 500ml",
+    "category": "phu-kien",
+    "price": 220000,
+    "emoji": "💧",
+    "color": "#e3f0ec",
+    "sizes": [
+      "500ml"
+    ],
+    "stock": 0,
+    "description": "Gấp gọn khi uống hết, van cắn chống rò rỉ, không mùi nhựa. Vừa túi trước của hầu hết vest chạy."
+  }
+]

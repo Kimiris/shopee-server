@@ -1,0 +1,14 @@
+{
+  "name": "web-ban-do-outdoor",
+  "version": "1.0.0",
+  "description": "Website bán đồ thể thao outdoor: leo núi, chạy trail. Hỗ trợ COD và thanh toán QR tự động.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "gia-lap-thanh-toan": "node scripts/gia-lap-thanh-toan.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2"
+  }
+}
