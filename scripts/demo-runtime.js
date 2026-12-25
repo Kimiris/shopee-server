@@ -228,6 +228,7 @@ api = async function (url, options = {}) {
     }
     // ---- Cài đặt web (bản xem thử) ----
     if (url === '/api/admin/site' && method === 'GET') return demoSite(products);
+    if (url === '/api/admin/payment-check') return { qrEnabled: true, bankId: 'MB', accountNo: '••••••6789', accountName: 'NGUYEN VAN A', sepayKeySet: false, webhookUrl: 'https://ten-mien-cua-ban/api/webhooks/sepay', log: [] };
     if (url.startsWith('/api/admin/telegram')) {
       if (method === 'GET') return { tokenSet: false, chats: [] };
       fail('Bản xem thử không gửi được tin Telegram. Làm trên web thật nhé.');

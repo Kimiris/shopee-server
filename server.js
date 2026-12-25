@@ -309,33 +309,61 @@ app.get('/api/orders/:code', (req, res) => {
 // ---------------- Webhook SePay: tự xác nhận chuyển khoản ----------------
 // Mỗi khi tài khoản ngân hàng có tiền vào, SePay gửi thông tin giao dịch tới đây.
 // Ta tìm mã đơn (DHxxxxxxxx) trong nội dung chuyển khoản và đánh dấu "Đã thanh toán".
+// Nhật ký 50 lần SePay gọi gần nhất, để chủ shop xem vì sao đơn chưa tự chuyển "Đã thanh toán"
+const WEBHOOK_LOG = path.join(DATA_DIR, 'sepay-log.json');
+function logWebhook(entry) {
+  try {
+    const log = readJson(WEBHOOK_LOG, []);
+    log.unshift({ time: new Date().toISOString(), ...entry });
+    writeJson(WEBHOOK_LOG, log.slice(0, 50));
+  } catch (e) { console.log('Không ghi được nhật ký SePay:', e.message); }
+}
+// Chấp nhận "Apikey <khóa>" (chuẩn SePay), không phân biệt hoa thường, thừa dấu cách
+function sepayKeyOk(header, key) {
+  const m = String(header || '').trim().match(/^(apikey|bearer)\s+(.+)$/i);
+  return Boolean(m) && safeEqual(m[2].trim(), key.trim());
+}
+
 app.post('/api/webhooks/sepay', (req, res) => {
   const key = process.env.SEPAY_API_KEY;
-  if (!key) return res.status(503).json({ success: false, error: 'Chưa cấu hình SEPAY_API_KEY' });
+  const tx = req.body || {};
+  const brief = {
+    amount: Number(tx.transferAmount) || 0, gateway: String(tx.gateway || '').slice(0, 40),
+    content: String(tx.content || tx.description || '').slice(0, 160), type: String(tx.transferType || ''),
+  };
+  if (!key) {
+    logWebhook({ result: 'nokey', ...brief });
+    return res.status(503).json({ success: false, error: 'Chưa cấu hình SEPAY_API_KEY' });
+  }
 
   // SePay gửi header: Authorization: Apikey <khóa của bạn>
-  if (!safeEqual(req.get('authorization') || '', `Apikey ${key}`)) {
+  if (!sepayKeyOk(req.get('authorization'), key)) {
+    logWebhook({ result: 'auth', hasHeader: Boolean(req.get('authorization')), ...brief });
     return res.status(401).json({ success: false, error: 'Sai API key' });
   }
 
-  const tx = req.body || {};
-  if (tx.transferType !== 'in') return res.json({ success: true, note: 'Bỏ qua tiền ra' });
+  if (tx.transferType !== 'in') { logWebhook({ result: 'out', ...brief }); return res.json({ success: true, note: 'Bỏ qua tiền ra' }); }
 
-  const content = String(tx.content || tx.description || '').toUpperCase();
-  const match = content.match(/DH[A-Z0-9]{8}/);
-  if (!match) return res.json({ success: true, note: 'Không thấy mã đơn trong nội dung' });
-
+  // Tìm mã đơn: trong nội dung chuyển khoản (ngân hàng có thể thêm chữ trước/sau), hoặc mã SePay tự nhận ra
+  const content = `${tx.content || ''} ${tx.description || ''} ${tx.code || ''}`.toUpperCase().replace(/[^A-Z0-9]+/g, ' ');
   const orders = getOrders();
-  const order = orders.find((o) => o.code === match[0]);
-  if (!order) return res.json({ success: true, note: 'Mã đơn không tồn tại' });
+  const codes = content.match(/DH[A-Z0-9]{8}/g) || [];
+  // Có ngân hàng dính liền chữ vào mã (vd "DHABC12345FT..."), nên dò thêm theo mã đơn có thật
+  const squashed = content.replace(/ /g, '');
+  const order = orders.find((o) => codes.includes(o.code)) || orders.find((o) => squashed.includes(o.code));
+  if (!order) {
+    logWebhook({ result: codes.length ? 'notfound' : 'nocode', code: codes[0] || '', ...brief });
+    return res.json({ success: true, note: codes.length ? 'Mã đơn không tồn tại' : 'Không thấy mã đơn trong nội dung' });
+  }
 
   // Chống ghi nhận trùng: SePay có thể gửi lại cùng một giao dịch
   const txId = String(tx.id ?? tx.referenceCode ?? '');
   if (txId && order.transactions.some((t) => t.id === txId)) {
+    logWebhook({ result: 'dup', code: order.code, ...brief });
     return res.json({ success: true, note: 'Giao dịch đã ghi nhận trước đó' });
   }
 
-  const amount = Number(tx.transferAmount) || 0;
+  const amount = brief.amount;
   order.transactions.push({
     id: txId,
     amount,
@@ -345,14 +373,17 @@ app.post('/api/webhooks/sepay', (req, res) => {
   });
 
   const paid = order.transactions.reduce((s, t) => s + t.amount, 0);
+  const wasPaid = order.paymentStatus === 'da_thanh_toan';
   if (paid >= order.total) {
     order.paymentStatus = 'da_thanh_toan';
     if (order.status === 'moi') order.status = 'dang_chuan_bi';
     console.log(`✅ Đơn ${order.code} đã thanh toán ${paid.toLocaleString('vi-VN')}đ`);
-    telegram.notify(createTelegram.paidText(order, paid, tx.gateway));
+    if (!wasPaid) telegram.notify(createTelegram.paidText(order, paid, tx.gateway));
+    logWebhook({ result: 'paid', code: order.code, ...brief });
   } else {
     console.log(`⚠️  Đơn ${order.code} mới nhận ${paid}/${order.total}đ (chuyển thiếu)`);
     telegram.notify(createTelegram.underpaidText(order, paid));
+    logWebhook({ result: 'underpaid', code: order.code, paid, total: order.total, ...brief });
   }
   saveOrders(orders);
   res.json({ success: true });
@@ -378,6 +409,18 @@ app.get('/api/admin/telegram', requireAdmin, tgRoute(() => telegram.status()));
 app.post('/api/admin/telegram/connect', requireAdmin, tgRoute(() => telegram.connect()));
 app.post('/api/admin/telegram/test', requireAdmin, tgRoute(() => telegram.test()));
 app.delete('/api/admin/telegram/:id', requireAdmin, tgRoute((req) => { telegram.disconnect(req.params.id); return { ok: true }; }));
+
+// Kiểm tra thanh toán QR: cấu hình + nhật ký SePay
+app.get('/api/admin/payment-check', requireAdmin, (req, res) => {
+  const acc = String(SHOP.accountNo || '');
+  res.json({
+    qrEnabled: QR_ENABLED,
+    bankId: SHOP.bankId || '', accountNo: acc ? acc.replace(/.(?=.{4})/g, '•') : '', accountName: SHOP.accountName,
+    sepayKeySet: Boolean(process.env.SEPAY_API_KEY),
+    webhookUrl: `${seo.baseUrl(req)}/api/webhooks/sepay`,
+    log: readJson(WEBHOOK_LOG, []),
+  });
+});
 
 app.get('/api/admin/orders', requireAdmin, (req, res) => {
   res.json(getOrders().slice().reverse());

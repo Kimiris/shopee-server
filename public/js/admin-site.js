@@ -27,6 +27,7 @@ const SITE_SECTIONS = [
   ['blog', '📝', 'Blog'],
   ['seo', '📈', 'SEO & Quảng cáo'],
   ['notify', '🔔', 'Báo đơn qua Telegram'],
+  ['payment', '💳', 'Kiểm tra thanh toán QR'],
 ];
 
 const cloneSite = (x) => JSON.parse(JSON.stringify(x));
@@ -369,6 +370,7 @@ async function renderSiteSettings(main, deps) {
     },
     seo: () => seoSection(),
     notify: () => notifySection(),
+    payment: () => paymentSection(),
     blog: () => {
       S.blog = S.blog || { title: 'Blog', intro: '', showInMenu: true };
       return [
@@ -549,6 +551,69 @@ async function renderSiteSettings(main, deps) {
   }
 
   // ---------- Báo đơn qua Telegram (không cần bấm "Lưu thay đổi") ----------
+  // ---------- Kiểm tra thanh toán QR (SePay) ----------
+  function paymentSection() {
+    const box = el('div', {}, el('div', { class: 'empty' }, 'Đang kiểm tra…'));
+    const RESULT = {
+      paid: ['ok', '✅ Đã xác nhận thanh toán'],
+      underpaid: ['warn', '⚠️ Chuyển thiếu tiền'],
+      dup: ['muted', 'Giao dịch gửi lại (đã ghi nhận trước đó)'],
+      out: ['muted', 'Tiền ra – bỏ qua'],
+      nocode: ['warn', '⚠️ Nội dung chuyển khoản không có mã đơn (DH…)'],
+      notfound: ['warn', '⚠️ Có mã nhưng không khớp đơn nào'],
+      auth: ['err', '❌ Sai API Key – SePay và Railway đang dùng 2 khóa khác nhau'],
+      nokey: ['err', '❌ Web chưa có SEPAY_API_KEY'],
+    };
+    const row = (ok, label, detail) => el('div', { class: 'pc-row ' + (ok ? 'ok' : 'bad') },
+      el('span', { 'aria-hidden': 'true' }, ok ? '✓' : '✕'), el('div', {}, el('b', {}, label), detail ? el('small', {}, detail) : ''));
+    async function draw() {
+      let d;
+      try { d = await adminApi('/api/admin/payment-check'); } catch (e) { box.replaceChildren(el('div', { class: 'error' }, e.message)); return; }
+      const copyBtn = el('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => navigator.clipboard.writeText(d.webhookUrl).then(() => toast('Đã copy link')) }, 'Copy');
+      const last = d.log[0];
+      let advice = '';
+      if (!d.log.length) advice = 'Web CHƯA nhận được lần gọi nào từ SePay. Nghĩa là SePay chưa gửi tới đúng link: kiểm tra mục Webhooks trên SePay (bước 2 bên dưới), và tài khoản ngân hàng đã liên kết với SePay chưa.';
+      else if (last.result === 'auth') advice = 'SePay đã gọi tới web nhưng sai API Key. Vào SePay → Webhooks → sửa webhook, chọn chứng thực "API Key" và dán đúng chuỗi giống hệt biến SEPAY_API_KEY trên Railway (không dấu cách).';
+      else if (last.result === 'nocode') advice = 'SePay đã gọi tới nhưng nội dung chuyển khoản không có mã đơn. Khách phải quét mã QR trên trang đơn hàng (nội dung tự điền mã DH…), không tự gõ nội dung khác. Đơn này bạn xác nhận tay ở tab Đơn hàng.';
+      box.replaceChildren(
+        el('div', { class: 'pc-list' },
+          row(d.qrEnabled, 'Thông tin ngân hàng', d.qrEnabled ? `${d.bankId} · ${d.accountNo} · ${d.accountName || '(chưa có tên)'}` : 'Thiếu BANK_ID hoặc BANK_ACCOUNT_NO trên Railway'),
+          row(d.sepayKeySet, 'API Key SePay trên web', d.sepayKeySet ? 'Đã có biến SEPAY_API_KEY' : 'Chưa có biến SEPAY_API_KEY trên Railway'),
+          row(d.log.length > 0, 'SePay đã gọi tới web', d.log.length ? `Lần gần nhất: ${new Date(d.log[0].time).toLocaleString('vi-VN')}` : 'Chưa có lần nào')),
+        advice ? el('div', { class: 'rich-note' }, advice) : '',
+        el('h3', {}, 'Cài trên SePay (my.sepay.vn)'),
+        el('ol', { class: 'pc-steps' },
+          el('li', {}, el('b', {}, 'Ngân hàng: '), 'liên kết đúng tài khoản ', el('b', {}, d.accountNo || '…'), ' (cùng số với BANK_ACCOUNT_NO).'),
+          el('li', {}, el('b', {}, 'Tích hợp → Webhooks → Thêm webhook: '),
+            el('div', { class: 'pc-url' }, el('code', {}, d.webhookUrl), copyBtn),
+            el('ul', {},
+              el('li', {}, 'Sự kiện: ', el('b', {}, 'Có tiền vào'), '.'),
+              el('li', {}, 'Bỏ qua nếu nội dung giao dịch không có Code thanh toán: chọn ', el('b', {}, 'Không'), '.'),
+              el('li', {}, 'Kiểu chứng thực: ', el('b', {}, 'API Key'), ' – dán chuỗi giống hệt biến ', el('code', {}, 'SEPAY_API_KEY'), ' trên Railway.'),
+              el('li', {}, 'Request Content type: ', el('b', {}, 'application/json'), '.'),
+              el('li', {}, 'Trạng thái: ', el('b', {}, 'Kích hoạt'), '.'))),
+          el('li', {}, 'Chuyển thử 2.000đ vào tài khoản với nội dung là mã một đơn QR, rồi bấm "Tải lại" bên dưới.')),
+        el('div', { style: 'display:flex;align-items:center;gap:10px;margin:18px 0 8px' },
+          el('h3', { style: 'margin:0' }, 'Nhật ký SePay gọi tới'),
+          el('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: draw }, '↻ Tải lại')),
+        d.log.length ? el('div', { class: 'admin-scroll' }, el('table', { class: 'admin-table pc-log' },
+          el('thead', {}, el('tr', {}, el('th', {}, 'Lúc'), el('th', {}, 'Kết quả'), el('th', {}, 'Đơn'), el('th', {}, 'Số tiền'), el('th', {}, 'Nội dung chuyển khoản'))),
+          el('tbody', {}, ...d.log.map((x) => {
+            const [cls, label] = RESULT[x.result] || ['muted', x.result];
+            return el('tr', {},
+              el('td', {}, new Date(x.time).toLocaleString('vi-VN')),
+              el('td', { class: 'pc-' + cls }, label),
+              el('td', {}, x.code || ''),
+              el('td', {}, x.amount ? x.amount.toLocaleString('vi-VN') + 'đ' : ''),
+              el('td', { class: 'pc-content' }, x.content || ''));
+          })))) : el('p', { class: 'muted' }, 'Chưa có. Khi SePay gửi thông báo tới web, mỗi lần sẽ hiện ở đây kèm lý do nếu không xác nhận được.'),
+        el('p', { class: 'muted' }, 'Khách chuyển sai nội dung? Vào tab 📦 Đơn hàng, đổi cột thanh toán thành "Đã thanh toán" để xác nhận tay.'));
+    }
+    draw();
+    return [el('h2', {}, 'Kiểm tra thanh toán QR'),
+      el('p', { class: 'muted' }, 'Đơn QR tự chuyển "Đã thanh toán" khi SePay báo cho web có tiền vào. Trang này giúp tìm chỗ chưa thông.'), box];
+  }
+
   let tgWait = null;
   function notifySection() {
     const box = el('div', {}, el('div', { class: 'empty' }, 'Đang kiểm tra…'));
