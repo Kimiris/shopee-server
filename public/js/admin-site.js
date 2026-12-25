@@ -120,7 +120,7 @@ async function renderSiteSettings(main, deps) {
   }
   const S = siteDraft;
   S.hero.buttons = S.hero.buttons || [];
-  while (S.hero.buttons.length < 2) S.hero.buttons.push({ label: '', link: '/san-pham.html' });
+  while (S.hero.buttons.length < 3) S.hero.buttons.push({ label: '', link: '/san-pham.html' });
   let saving = false;
 
   const countCat = (id) => products.filter((p) => p.category === id).length;
@@ -318,9 +318,9 @@ async function renderSiteSettings(main, deps) {
       F('Nhãn nhỏ phía trên', txt(S.hero, 'badge', { maxlength: 60 })),
       F('Tiêu đề lớn *', txt(S.hero, 'title', { maxlength: 140 }), 'Chữ nằm giữa hai dấu * sẽ được tô vàng. Ví dụ: Phụ kiện cho *những cung đường dài*'),
       F('Mô tả', txt(S.hero, 'subtitle', { rows: 3, maxlength: 300 })),
-      el('div', { class: 'two' }, ...S.hero.buttons.map((b, i) =>
+      el('div', { class: 'three' }, ...S.hero.buttons.map((b, i) =>
         el('div', { class: 'sub-card' },
-          el('b', {}, i ? 'Nút thứ hai (viền trắng)' : 'Nút chính (màu cam)'),
+          el('b', {}, ['Nút chính (màu cam)', 'Nút thứ hai (viền trắng)', 'Nút thứ ba (viền trắng)'][i]),
           F('Chữ trên nút', txt(b, 'label', { maxlength: 30, placeholder: 'Để trống để ẩn nút' })),
           F('Bấm vào thì đến', linkPicker(b, 'link'))))),
     ],

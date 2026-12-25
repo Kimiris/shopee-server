@@ -56,6 +56,13 @@
         x.seoText = d && d.seoText ? d.seoText : '';
       }
     }
+    // Banner có 3 nút từ bản này: web cũ (chưa lưu lại banner lần nào kể từ đó) được thêm nút "Đồ chạy bộ".
+    // Lưu cài đặt sẽ đánh dấu v: 2, nên nếu bạn tự xóa nút này thì nó không quay lại.
+    const h = site.hero;
+    if (h && !h.v && Array.isArray(h.buttons) && h.buttons.length < 3
+        && !h.buttons.some((b) => /act=chay-bo(&|$)/.test(b.link || ''))) {
+      h.buttons = [...h.buttons, { label: 'Đồ chạy bộ', link: '/san-pham.html?act=chay-bo' }];
+    }
     return site;
   }
 
@@ -128,7 +135,8 @@
     if (!heroTitle) err('Banner cần có tiêu đề.');
     const hero = {
       badge: str(h.badge, 60), title: heroTitle, subtitle: str(h.subtitle, 300), image: img(h.image),
-      buttons: (Array.isArray(h.buttons) ? h.buttons : []).slice(0, 2)
+      v: 2,
+      buttons: (Array.isArray(h.buttons) ? h.buttons : []).slice(0, 3)
         .map((x) => ({ label: str(x && x.label, 30), link: link(x && x.link) }))
         .filter((x) => x.label && x.link),
     };
