@@ -549,6 +549,7 @@ async function renderSiteSettings(main, deps) {
   }
 
   // ---------- Báo đơn qua Telegram (không cần bấm "Lưu thay đổi") ----------
+  let tgWait = null;
   function notifySection() {
     const box = el('div', {}, el('div', { class: 'empty' }, 'Đang kiểm tra…'));
     const msg = el('div', { class: 'tg-msg', hidden: true });
@@ -575,6 +576,32 @@ async function renderSiteSettings(main, deps) {
         say(`Đã gửi tin thử tới ${r.sent} nơi. Mở Telegram xem nhé!`, true);
       });
 
+      // Nút mở đúng bot trên Telegram, rồi tự chờ khách bấm Start và tự kết nối (tối đa 2 phút)
+      const waitNote = el('p', { class: 'tg-wait', hidden: true });
+      const openBot = st.bot ? el('a', { class: 'btn btn-primary', href: `https://t.me/${encodeURIComponent(st.bot)}?start=ketnoi`, target: '_blank', rel: 'noopener',
+        onclick: () => {
+          if (tgWait) return;
+          let left = 40;
+          waitNote.hidden = false;
+          waitNote.textContent = `⏳ Đang chờ bạn bấm START trong @${st.bot}… (nếu không thấy nút START, gửi cho bot một tin bất kỳ, ví dụ "hi")`;
+          tgWait = setInterval(async () => {
+            if (!document.body.contains(waitNote) || --left < 0) {
+              clearInterval(tgWait); tgWait = null;
+              if (document.body.contains(waitNote)) waitNote.textContent = 'Chưa thấy tin nhắn. Gửi "hi" cho bot rồi bấm Kết nối.';
+              return;
+            }
+            try {
+              const r = await adminApi('/api/admin/telegram/connect', { method: 'POST' });
+              if (r.added.length) {
+                clearInterval(tgWait); tgWait = null;
+                await draw();
+                say(`Đã kết nối: ${r.added.map((c) => c.title).join(', ')}. Kiểm tra Telegram, bot vừa nhắn cho bạn.`, true);
+              }
+            } catch { /* chưa có tin nhắn: chờ tiếp */ }
+          }, 3000);
+        } }, `📲 Mở @${st.bot} trên Telegram`) : '';
+      if (st.bot && !st.chats.length) connectBtn.className = 'btn btn-outline';
+
       const working = st.tokenSet && !st.error && st.chats.length;
       box.replaceChildren(
         el('div', { class: 'tg-status ' + (working ? 'ok' : 'off') },
@@ -599,9 +626,12 @@ async function renderSiteSettings(main, deps) {
               ', giá trị là token. Railway tự khởi động lại web sau khoảng 1 phút, rồi tải lại trang này.'),
             st.tokenSet ? el('p', { class: 'tg-done' }, '✓ Đã xong') : ''),
           step(3, 'Nhắn cho bot rồi bấm Kết nối',
-            el('p', {}, 'Mở bot vừa tạo trên Telegram (BotFather có gửi link t.me/…), bấm ', el('b', {}, 'Start'),
-              '. Muốn cả nhóm nhân viên cùng nhận: thêm bot vào nhóm và gửi ', el('code', {}, '/start'), ' trong nhóm. Sau đó quay lại đây bấm Kết nối.'),
-            st.tokenSet && !st.chats.length ? el('div', { class: 'tg-actions' }, connectBtn) : '',
+            el('p', {}, st.bot ? ['Bấm nút ', el('b', {}, `📲 Mở @${st.bot}`), ' bên dưới → Telegram mở đúng bot → bấm ', el('b', {}, 'START'), ' (hoặc gửi "hi"). Trang này tự kết nối.'] : ['Mở bot vừa tạo trên Telegram (BotFather có gửi link t.me/…), bấm ', el('b', {}, 'Start'), '.'],
+              ' '),
+            el('p', {}, 
+              'Muốn cả nhóm nhân viên cùng nhận: thêm bot vào nhóm và gửi ', el('code', {}, '/start'), ' trong nhóm. Sau đó quay lại đây bấm Kết nối.'),
+            st.tokenSet && st.bot && !st.chats.length ? el('div', { class: 'tg-actions' }, openBot, connectBtn) : st.tokenSet && !st.chats.length ? el('div', { class: 'tg-actions' }, connectBtn) : '',
+            waitNote,
             st.chats.length ? el('p', { class: 'tg-done' }, '✓ Đã xong') : '')),
         el('p', { class: 'muted' }, 'Bot nhắn khi: có đơn mới (tên, SĐT, địa chỉ, món hàng, tổng tiền) · đơn QR đã nhận đủ tiền · khách chuyển thiếu tiền.'));
     }
