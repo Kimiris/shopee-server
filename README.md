@@ -44,15 +44,15 @@ npm run tao-ban-html
 
 ## Thêm / sửa sản phẩm
 
-Sửa file `data/products.json`. Mỗi sản phẩm gồm:
+Vào **`/admin.html`** → đăng nhập → tab **🏷️ Sản phẩm**:
 
-- `id`: mã không dấu, không trùng (dùng trong đường link)
-- `category`: `ao`, `quan`, `giay`, `balo`, `phu-kien`
-- `activities`: `leo-nui`, `chay-trail`
-- `price`, `oldPrice` (giá gốc, nếu đang giảm giá), `stock` (tồn kho)
-- `sizes`: danh sách size
-- `isNew`, `bestseller`: hiện ở mục "Hàng mới về" / "Bán chạy nhất"
-- `image`: đường dẫn ảnh thật, ví dụ `/images/giay-grip.jpg` (đặt ảnh vào `public/images/`). Không có ảnh thì web dùng `emoji`.
+- **+ Thêm sản phẩm**: tên, danh mục, giá bán, giá gốc (nếu đang giảm), size, tồn kho, hoạt động, nhãn Mới / Bán chạy, mô tả.
+- **Tải ảnh**: bấm vào ô ảnh hoặc kéo thả ảnh vào. Ảnh tự thu nhỏ trước khi tải lên. Không có ảnh thì web dùng biểu tượng và màu nền.
+- **Sửa tồn kho nhanh**: gõ số mới ngay trong bảng (ô chuyển cam khi còn ≤ 5, đỏ khi hết).
+- **Xóa**: bấm Xóa, rồi bấm lần nữa để xác nhận. Đơn hàng cũ vẫn giữ tên và giá đã mua.
+
+Sản phẩm lưu ở `DATA_DIR/products.json`, ảnh ở `DATA_DIR/uploads/` (trên Railway là ổ đĩa `/data`).
+File `data/products.json` trong code chỉ là dữ liệu mẫu cho lần chạy đầu tiên.
 
 ## Thanh toán QR tự động hoạt động thế nào?
 
@@ -80,5 +80,4 @@ Cài SePay:
 5. **Settings → Networking → Generate Domain** để có link dạng `ten-shop.up.railway.app`, hoặc **Custom Domain** để gắn tên miền riêng.
 6. Vào SePay tạo webhook: `https://ten-mien-cua-ban/api/webhooks/sepay`.
 
-Lưu ý: khi dùng ổ đĩa riêng, danh sách sản phẩm đang chạy nằm ở `/data/products.json`.
-Sửa `data/products.json` trong code chỉ có tác dụng với ổ đĩa mới (lần đầu chạy).
+Sau khi web chạy, quản lý sản phẩm tại `/admin.html` → tab **Sản phẩm**.
