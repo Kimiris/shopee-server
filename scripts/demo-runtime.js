@@ -228,6 +228,10 @@ api = async function (url, options = {}) {
     }
     // ---- Cài đặt web (bản xem thử) ----
     if (url === '/api/admin/site' && method === 'GET') return demoSite(products);
+    if (url.startsWith('/api/admin/telegram')) {
+      if (method === 'GET') return { tokenSet: false, chats: [] };
+      fail('Bản xem thử không gửi được tin Telegram. Làm trên web thật nhé.');
+    }
     // ---- Blog (bản xem thử) ----
     if (url.startsWith('/api/admin/posts')) {
       const posts = demoPosts();

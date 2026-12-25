@@ -9,6 +9,7 @@ require('dotenv').config(); // Đọc cấu hình từ file .env
 const express = require('express');
 const { checkVariant, checkStock, applyStock, cleanVariants, colorImages } = require('./public/js/variants.js');
 const seo = require('./seo');
+const createTelegram = require('./telegram');
 const {
   mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, cleanSite, cleanPost, postImages, postSummary, publishedPosts,
 } = require('./public/js/site-rules.js');
@@ -37,6 +38,9 @@ if (!fs.existsSync(PRODUCTS_FILE)) {
   fs.copyFileSync(path.join(__dirname, 'data', 'products.json'), PRODUCTS_FILE);
   console.log(`📦 Đã tạo ${PRODUCTS_FILE} từ dữ liệu mẫu`);
 }
+
+// Báo đơn qua Telegram (bật khi có TELEGRAM_BOT_TOKEN)
+const telegram = createTelegram(DATA_DIR);
 
 // ---- Cấu hình cửa hàng lấy từ .env ----
 const SHOP = {
@@ -291,6 +295,7 @@ app.post('/api/orders', (req, res) => {
   saveOrders(orders);
 
   console.log(`🛒 Đơn mới ${order.code} - ${order.total.toLocaleString('vi-VN')}đ - ${paymentMethod}`);
+  telegram.notify(createTelegram.newOrderText(order, `${seo.baseUrl(req)}/admin.html`));
   res.status(201).json({ code: order.code, total: order.total });
 });
 
@@ -344,8 +349,10 @@ app.post('/api/webhooks/sepay', (req, res) => {
     order.paymentStatus = 'da_thanh_toan';
     if (order.status === 'moi') order.status = 'dang_chuan_bi';
     console.log(`✅ Đơn ${order.code} đã thanh toán ${paid.toLocaleString('vi-VN')}đ`);
+    telegram.notify(createTelegram.paidText(order, paid, tx.gateway));
   } else {
     console.log(`⚠️  Đơn ${order.code} mới nhận ${paid}/${order.total}đ (chuyển thiếu)`);
+    telegram.notify(createTelegram.underpaidText(order, paid));
   }
   saveOrders(orders);
   res.json({ success: true });
@@ -363,6 +370,15 @@ function requireAdmin(req, res, next) {
 }
 
 // Xem tất cả đơn (mới nhất trước)
+// ---- Báo đơn qua Telegram ----
+const tgRoute = (fn) => async (req, res) => {
+  try { res.json(await fn(req)); } catch (e) { res.status(400).json({ error: e.message }); }
+};
+app.get('/api/admin/telegram', requireAdmin, tgRoute(() => telegram.status()));
+app.post('/api/admin/telegram/connect', requireAdmin, tgRoute(() => telegram.connect()));
+app.post('/api/admin/telegram/test', requireAdmin, tgRoute(() => telegram.test()));
+app.delete('/api/admin/telegram/:id', requireAdmin, tgRoute((req) => { telegram.disconnect(req.params.id); return { ok: true }; }));
+
 app.get('/api/admin/orders', requireAdmin, (req, res) => {
   res.json(getOrders().slice().reverse());
 });

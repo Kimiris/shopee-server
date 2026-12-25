@@ -373,4 +373,4 @@ function feedXml(req, ctx) {
     + items.join('\n') + '\n  </channel>\n</rss>\n';
 }
 
-module.exports = { renderPage, robotsTxt, sitemapXml, feedXml, plain, PAGES };
+module.exports = { baseUrl, renderPage, robotsTxt, sitemapXml, feedXml, plain, PAGES };

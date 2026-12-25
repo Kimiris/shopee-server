@@ -108,6 +108,17 @@ Server điền sẵn tiêu đề, mô tả, ảnh và dữ liệu sản phẩm (
 Nhờ vậy Google và Facebook đọc được nội dung ngay.
 Nếu link trong sitemap không đúng tên miền, thêm biến `SITE_URL=https://tenmien.vn` trên Railway.
 
+## Báo đơn mới qua Telegram
+
+Mỗi khi có đơn mới, đơn QR đã nhận đủ tiền, hoặc khách chuyển thiếu, bot Telegram nhắn cho bạn ngay.
+
+1. Trên Telegram, nhắn **@BotFather** → `/newbot` → đặt tên → nhận **token**.
+2. Railway → Variables → thêm `TELEGRAM_BOT_TOKEN` = token (không gửi token cho ai).
+3. Mở bot vừa tạo, bấm **Start** (muốn cả nhóm nhận thì thêm bot vào nhóm và gửi `/start`).
+4. Trang quản lý → ⚙️ Cài đặt web → 🔔 **Báo đơn qua Telegram** → bấm **Kết nối**, rồi **Gửi tin thử**.
+
+Nếu đã biết Chat ID, có thể đặt thêm biến `TELEGRAM_CHAT_ID` (nhiều ID cách nhau dấu phẩy).
+
 ## Thanh toán QR tự động hoạt động thế nào?
 
 1. Khách chọn "Chuyển khoản QR" → web tạo mã VietQR có sẵn **số tiền** và **nội dung = mã đơn** (ví dụ `DH7K2M9QXA`).
