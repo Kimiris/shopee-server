@@ -826,3 +826,17 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .tg-done { color: #2e7d32 !important; font-weight: 600; }
 .tg-step code { background: var(--sand); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
 .tg-wait { font-size: 14px; color: #1f4fa0; background: #eaf2ff; padding: 8px 12px; border-radius: 8px; }
+
+/* ---------- Kiểm tra thanh toán QR ---------- */
+.pc-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.pc-row { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; }
+.pc-row.ok { background: #e7f6ea; } .pc-row.bad { background: #fdecec; }
+.pc-row > span { font-weight: 800; width: 16px; } .pc-row.ok > span { color: #2e7d32; } .pc-row.bad > span { color: #c62828; }
+.pc-row small { display: block; color: #4b4f56; margin-top: 2px; }
+.pc-steps { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.55; }
+.pc-steps ul { padding-left: 18px; margin: 6px 0 0; }
+.pc-url { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.pc-url code { background: var(--sand); padding: 6px 10px; border-radius: 6px; word-break: break-all; font-size: 13px; }
+.pc-log td { font-size: 13px; vertical-align: top; }
+.pc-content { max-width: 320px; word-break: break-word; color: #4b4f56; }
+.pc-ok { color: #2e7d32; font-weight: 600; } .pc-warn { color: #a15c00; font-weight: 600; } .pc-err { color: #c62828; font-weight: 600; } .pc-muted { color: var(--muted); }
