@@ -68,7 +68,7 @@
             type: 'button', class: 'swatch' + (c.name === color ? ' active' : '') + (none ? ' out' : ''),
             title: c.name + (none ? ' (hết hàng)' : ''), 'aria-label': c.name, 'aria-pressed': String(c.name === color),
             onclick: () => { color = c.name; if (c.image) gallery.showImage(c.image); draw(); },
-          }, el('span', { class: 'swatch-dot', style: `background:${c.hex}` }), el('span', { class: 'swatch-name' }, c.name));
+          }, c.image ? el('img', { class: 'swatch-img', src: c.image, alt: '' }) : el('span', { class: 'swatch-dot', style: `background:${c.hex}` }), el('span', { class: 'swatch-name' }, c.name));
         }));
         sizeLabel.textContent = size ? `Size: ${size}` : 'Chọn size';
         sizeWrap.replaceChildren(...sizes.map((s) => {
