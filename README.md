@@ -48,7 +48,11 @@ Vào **`/admin.html`** → đăng nhập → tab **🏷️ Sản phẩm**:
 
 - **+ Thêm sản phẩm**: tên, danh mục, giá bán, giá gốc (nếu đang giảm), size, tồn kho, hoạt động, nhãn Mới / Bán chạy, mô tả.
 - **Tải ảnh**: bấm vào ô ảnh hoặc kéo thả ảnh vào, chọn được nhiều ảnh cùng lúc (tối đa 10 ảnh). Ảnh đầu tiên là **ảnh chính**; bấm **★ Chính** để đổi, **‹** để chuyển sang trái, **✕** để bỏ. Ảnh tự thu nhỏ trước khi tải lên. Không có ảnh thì web dùng biểu tượng và màu nền.
-- **Sửa tồn kho nhanh**: gõ số mới ngay trong bảng (ô chuyển cam khi còn ≤ 5, đỏ khi hết).
+- **Phân loại hàng** (không bắt buộc):
+  - **Màu sắc**: bấm màu có sẵn (Đen, Trắng, Xám…) hoặc **+ Thêm màu** để tự đặt tên và chọn màu. Có thể gắn mỗi màu với một ảnh: khách chọn màu nào thì ảnh màu đó hiện lên.
+  - **Size**: gõ cách nhau bằng dấu phẩy, hoặc bấm mẫu có sẵn (S → XL, giày 38 → 44, Freesize…). Để trống nếu không có size.
+  - **Tồn kho riêng cho từng màu / size**: tích ô này để hiện bảng Màu × Size và nhập số lượng từng ô. Ô bằng 0 thì khách không chọn được (hiện gạch ngang). Tổng tồn kho tự cộng.
+- **Sửa tồn kho nhanh**: gõ số mới ngay trong bảng (ô chuyển cam khi còn ≤ 5, đỏ khi hết). Sản phẩm có tồn kho theo màu / size thì bấm **Sửa** để đổi.
 - **Xóa**: bấm Xóa, rồi bấm lần nữa để xác nhận. Đơn hàng cũ vẫn giữ tên và giá đã mua.
 
 Sản phẩm lưu ở `DATA_DIR/products.json`, ảnh ở `DATA_DIR/uploads/` (trên Railway là ổ đĩa `/data`).

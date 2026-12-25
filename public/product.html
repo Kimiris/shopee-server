@@ -21,6 +21,7 @@
 
   <div id="site-footer"></div>
 
+  <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
   <script>
     startPage().then(() => {
@@ -37,37 +38,74 @@
         cat ? el('a', { href: `/san-pham.html?cat=${cat.id}` }, cat.name) : 'Sản phẩm', ' / ', p.name
       );
 
-      // Nếu chỉ có 1 size thì chọn sẵn
-      let size = p.sizes.length === 1 ? p.sizes[0] : null;
+      // Phân loại: màu sắc + size. Chỉ có 1 lựa chọn thì chọn sẵn.
+      const colors = p.colors || [];
+      const sizes = p.sizes || [];
+      let color = colors.length === 1 ? colors[0].name : null;
+      let size = sizes.length === 1 ? sizes[0] : null;
       let qty = 1;
       const off = discountPercent(p);
       const out = p.stock <= 0;
 
+      const gallery = productGallery(p);
+      const colorWrap = el('div', { class: 'swatches' });
+      const colorLabel = el('span');
       const sizeWrap = el('div', { class: 'sizes' });
+      const sizeLabel = el('span');
       const qtyWrap = el('div');
-      const sizeLabel = el('span', {}, 'Chọn size');
+      const stockNote = el('div', { class: 'stock-note' });
+      const buyBtns = [];
 
-      function drawSizes() {
+      // Còn bao nhiêu với lựa chọn hiện tại (chưa chọn thì tính gộp)
+      const left = () => variantStock(p, colors.length ? color : null, sizes.length ? size : null);
+
+      function draw() {
+        colorLabel.replaceChildren(color ? el('span', {}, 'Màu: ', el('b', {}, color)) : 'Chọn màu');
+        colorWrap.replaceChildren(...colors.map((c) => {
+          const none = variantStock(p, c.name, sizes.length ? size : null) <= 0;
+          return el('button', {
+            type: 'button', class: 'swatch' + (c.name === color ? ' active' : '') + (none ? ' out' : ''),
+            title: c.name + (none ? ' (hết hàng)' : ''), 'aria-label': c.name, 'aria-pressed': String(c.name === color),
+            onclick: () => { color = c.name; if (c.image) gallery.showImage(c.image); draw(); },
+          }, el('span', { class: 'swatch-dot', style: `background:${c.hex}` }), el('span', { class: 'swatch-name' }, c.name));
+        }));
         sizeLabel.textContent = size ? `Size: ${size}` : 'Chọn size';
-        sizeWrap.replaceChildren(
-          ...p.sizes.map((s) =>
-            el('button', { type: 'button', class: 'size' + (s === size ? ' active' : ''), onclick: () => { size = s; drawSizes(); } }, s)
-          )
-        );
-      }
-      function drawQty() {
-        qtyWrap.replaceChildren(qtyControl(qty, (q) => { qty = Math.max(1, Math.min(q, p.stock, 20)); drawQty(); }));
+        sizeWrap.replaceChildren(...sizes.map((s) => {
+          const none = variantStock(p, colors.length ? color : null, s) <= 0;
+          return el('button', {
+            type: 'button', class: 'size' + (s === size ? ' active' : '') + (none ? ' out' : ''),
+            title: none ? 'Hết hàng' : '', onclick: () => { size = s; draw(); },
+          }, s);
+        }));
+        const n = left();
+        const chosen = (!colors.length || color) && (!sizes.length || size);
+        stockNote.textContent = out ? '⛔ Tạm hết hàng'
+          : n <= 0 ? '⛔ Phân loại này đã hết hàng, bạn chọn màu/size khác nhé'
+          : n <= 5 && (chosen || !p.stockBy) ? `🔥 Chỉ còn ${n} sản phẩm`
+          : '✅ Còn hàng, giao ngay';
+        qty = Math.max(1, Math.min(qty, n || 1, 20));
+        qtyWrap.replaceChildren(qtyControl(qty, (q) => { qty = Math.max(1, Math.min(q, left() || 1, 20)); draw(); }));
+        buyBtns.forEach((b) => { b.disabled = out || (chosen && n <= 0); });
       }
 
       function addToCart() {
-        if (!size) { toast('Bạn chọn size trước nhé'); return false; }
-        Cart.add(p.id, size, qty);
+        if (colors.length && !color) { toast('Bạn chọn màu trước nhé'); return false; }
+        if (sizes.length && !size) { toast('Bạn chọn size trước nhé'); return false; }
+        if (left() <= 0) { toast('Phân loại này đã hết hàng'); return false; }
+        const inCart = Cart.get().filter((i) => Cart.same(i, { id: p.id, color: color || '', size: size || '' })).reduce((a, i) => a + i.qty, 0);
+        if (inCart + qty > left()) { toast(`Chỉ còn ${left()} sản phẩm, giỏ hàng đã có ${inCart}`); return false; }
+        Cart.add(p.id, color, size, qty);
         return true;
       }
 
+      buyBtns.push(
+        el('button', { class: 'btn btn-outline', onclick: () => { if (addToCart()) { toast('Đã thêm vào giỏ'); openDrawer(); } } }, 'Thêm vào giỏ'),
+        el('button', { class: 'btn btn-primary', onclick: () => { if (addToCart()) navigate('/checkout.html'); } }, 'Mua ngay')
+      );
+
       box.replaceChildren(
         el('div', { class: 'pdp' },
-          productGallery(p),
+          gallery,
           el('div', {},
             el('h1', {}, p.name),
             el('div', { class: 'price' },
@@ -75,15 +113,14 @@
               off ? el('span', { class: 'price-old' }, formatVND(p.oldPrice)) : '',
               off ? el('span', { class: 'save' }, `Tiết kiệm ${off}%`) : ''
             ),
-            el('div', { class: 'opt-label' }, sizeLabel, el('a', { href: '/chinh-sach.html#size', class: 'link-more', style: 'font-weight:500;font-size:14px' }, 'Bảng size')),
-            sizeWrap,
+            colors.length ? el('div', { class: 'opt-label' }, colorLabel) : '',
+            colors.length ? colorWrap : '',
+            sizes.length ? el('div', { class: 'opt-label' }, sizeLabel, el('a', { href: '/chinh-sach.html#size', class: 'link-more', style: 'font-weight:500;font-size:14px' }, 'Bảng size')) : '',
+            sizes.length ? sizeWrap : '',
             el('div', { class: 'opt-label' }, 'Số lượng'),
             qtyWrap,
-            el('div', { class: 'stock-note' }, out ? '⛔ Tạm hết hàng' : p.stock <= 5 ? `🔥 Chỉ còn ${p.stock} sản phẩm` : '✅ Còn hàng, giao ngay'),
-            el('div', { class: 'buy-row' },
-              el('button', { class: 'btn btn-outline', disabled: out, onclick: () => { if (addToCart()) { toast('Đã thêm vào giỏ'); openDrawer(); } } }, 'Thêm vào giỏ'),
-              el('button', { class: 'btn btn-primary', disabled: out, onclick: () => { if (addToCart()) navigate('/checkout.html'); } }, 'Mua ngay')
-            ),
+            stockNote,
+            el('div', { class: 'buy-row' }, ...buyBtns),
             el('div', { class: 'policy-box' },
               el('div', {}, '🚚', el('span', {}, `Miễn phí ship đơn từ ${formatVND(CONFIG.freeShipFrom)}, giao 2–4 ngày toàn quốc`)),
               el('div', {}, '💵', el('span', {}, 'Thanh toán COD hoặc quét mã QR – xác nhận tự động')),
@@ -93,8 +130,8 @@
           )
         )
       );
-      drawSizes();
-      drawQty();
+      if (color && colors[0].image) gallery.showImage(colors[0].image);
+      draw();
 
       // Sản phẩm liên quan: cùng hoạt động, khác sản phẩm này
       const related = PRODUCTS.filter(

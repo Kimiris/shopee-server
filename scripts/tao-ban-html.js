@@ -50,6 +50,7 @@ ${read('public/css/style.css')}
 <div id="app"></div>
 <div class="demo-ribbon" title="Bấm để ẩn" onclick="this.remove()">Bản xem thử · QR tự xác nhận sau 10 giây · Mật khẩu quản lý: admin ✕</div>
 <script>
+${read('public/js/variants.js')}
 ${read('public/js/common.js')}
 </script>
 <script>

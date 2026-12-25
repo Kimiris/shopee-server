@@ -7,6 +7,7 @@
 
 require('dotenv').config(); // Đọc cấu hình từ file .env
 const express = require('express');
+const { checkVariant, checkStock, applyStock, cleanVariants } = require('./public/js/variants.js');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -182,16 +183,20 @@ app.post('/api/orders', (req, res) => {
     if (!p) return res.status(400).json({ error: 'Có sản phẩm không còn tồn tại.' });
     if (!Number.isInteger(qty) || qty < 1 || qty > 20)
       return res.status(400).json({ error: 'Số lượng không hợp lệ.' });
-    if (!p.sizes.includes(it.size))
-      return res.status(400).json({ error: `Chọn size cho "${p.name}".` });
-    orderItems.push({ id: p.id, name: p.name, size: it.size, qty, price: p.price });
+    const color = String(it.color || '');
+    const size = String(it.size || '');
+    const bad = checkVariant(p, color, size);
+    if (bad) return res.status(400).json({ error: bad });
+    const line = { id: p.id, name: p.name, size, qty, price: p.price };
+    if (color) line.color = color;
+    orderItems.push(line);
   }
 
-  // 3. Kiểm tra tồn kho (cộng dồn nếu cùng sản phẩm khác size)
+  // 3. Kiểm tra tồn kho (tổng sản phẩm, và từng màu/size nếu nhập tồn kho theo phân loại)
   for (const p of products) {
-    const need = orderItems.filter((i) => i.id === p.id).reduce((s, i) => s + i.qty, 0);
-    if (need > p.stock)
-      return res.status(400).json({ error: `"${p.name}" chỉ còn ${p.stock} sản phẩm.` });
+    const lines = orderItems.filter((i) => i.id === p.id);
+    const bad = lines.length && checkStock(p, lines);
+    if (bad) return res.status(400).json({ error: bad });
   }
 
   const subtotal = orderItems.reduce((s, i) => s + i.price * i.qty, 0);
@@ -214,7 +219,7 @@ app.post('/api/orders', (req, res) => {
   };
 
   // 4. Trừ kho và lưu đơn
-  for (const i of orderItems) products.find((p) => p.id === i.id).stock -= i.qty;
+  for (const i of orderItems) applyStock(products.find((p) => p.id === i.id), i, -1);
   saveProducts(products);
   orders.push(order);
   saveOrders(orders);
@@ -314,7 +319,7 @@ app.patch('/api/admin/orders/:code', requireAdmin, (req, res) => {
       const sign = status === 'da_huy' ? 1 : -1;
       for (const i of order.items) {
         const p = products.find((x) => x.id === i.id);
-        if (p) p.stock += sign * i.qty;
+        if (p) applyStock(p, i, sign);
       }
       saveProducts(products);
     }
@@ -364,15 +369,15 @@ function cleanProduct(body) {
   const price = int(body.price, 'Giá bán', 1000);
   let oldPrice = body.oldPrice === '' || body.oldPrice == null ? null : int(body.oldPrice, 'Giá gốc');
   if (oldPrice !== null && oldPrice <= price) oldPrice = null; // giá gốc phải cao hơn giá bán mới hiện giảm giá
-  const stock = int(body.stock, 'Tồn kho');
-  const sizes = [...new Set((Array.isArray(body.sizes) ? body.sizes : []).map((x) => String(x).trim()).filter(Boolean))];
-  if (!sizes.length) err('Nhập ít nhất 1 size (sản phẩm không có size thì ghi "Freesize").');
-  if (sizes.length > 30 || sizes.some((x) => x.length > 30)) err('Danh sách size quá dài.');
   // Nhiều ảnh: ảnh đầu tiên là ảnh chính (hiện ở danh sách, giỏ hàng)
   const rawImages = Array.isArray(body.images) ? body.images : body.image ? [body.image] : [];
   const images = [...new Set(rawImages.map(String))];
   if (images.length > MAX_IMAGES) err(`Tối đa ${MAX_IMAGES} ảnh cho mỗi sản phẩm.`);
   if (images.some((x) => !IMAGE_PATH.test(x))) err('Ảnh không hợp lệ, hãy tải ảnh lên lại.');
+  // Phân loại: màu sắc + size (+ tồn kho riêng từng phân loại nếu có)
+  const v = cleanVariants(body, images, err);
+  const stock = v.stockBy ? v.stock : int(body.stock, 'Tồn kho');
+  const sizes = v.sizes;
   const color = /^#[0-9a-fA-F]{6}$/.test(body.color) ? body.color : '#f2f2f0';
   const product = {
     name, category, activities, price, stock, sizes,
@@ -383,6 +388,8 @@ function cleanProduct(body) {
     description: String(body.description || '').trim().slice(0, 3000),
   };
   if (oldPrice) product.oldPrice = oldPrice;
+  if (v.colors.length) product.colors = v.colors;
+  if (v.stockBy) product.stockBy = v.stockBy;
   if (images.length) {
     product.image = images[0];
     product.images = images;
@@ -456,6 +463,8 @@ app.patch('/api/admin/products/:id/stock', requireAdmin, (req, res) => {
   const products = getProducts();
   const p = products.find((x) => x.id === req.params.id);
   if (!p) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
+  if (p.stockBy)
+    return res.status(400).json({ error: 'Sản phẩm này nhập tồn kho theo từng màu/size, bấm "Sửa" để đổi.' });
   p.stock = stock;
   saveProducts(products);
   res.json(p);

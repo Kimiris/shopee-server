@@ -50,6 +50,7 @@
 
   <div id="site-footer"></div>
 
+  <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
   <script>
     startPage().then(() => {
@@ -76,10 +77,10 @@
         document.getElementById('lines').replaceChildren(
           ...lines.map((l) =>
             el('div', { class: 'line-item' },
-              el('div', { class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.product)),
+              el('div', { class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product)),
               el('div', { class: 'line-info' },
                 el('b', {}, l.product.name),
-                el('small', {}, `Size ${l.size} × ${l.qty}`),
+                el('small', {}, `${variantLabel(l) || 'Số lượng'} × ${l.qty}`),
                 el('div', { class: 'line-row' }, el('span'), el('b', {}, formatVND(l.product.price * l.qty)))
               )
             )
