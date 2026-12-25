@@ -556,6 +556,7 @@ async function renderSiteSettings(main, deps) {
     const box = el('div', {}, el('div', { class: 'empty' }, 'Đang kiểm tra…'));
     const RESULT = {
       paid: ['ok', '✅ Đã xác nhận thanh toán'],
+      test: ['ok', '✅ Tin thử của SePay – kết nối webhook tốt'],
       underpaid: ['warn', '⚠️ Chuyển thiếu tiền'],
       dup: ['muted', 'Giao dịch gửi lại (đã ghi nhận trước đó)'],
       out: ['muted', 'Tiền ra – bỏ qua'],
@@ -574,6 +575,7 @@ async function renderSiteSettings(main, deps) {
       let advice = '';
       if (!d.log.length) advice = 'Web CHƯA nhận được lần gọi nào từ SePay. Nghĩa là SePay chưa gửi tới đúng link: kiểm tra mục Webhooks trên SePay (bước 2 bên dưới), và tài khoản ngân hàng đã liên kết với SePay chưa.';
       else if (last.result === 'auth') advice = 'SePay đã gọi tới web nhưng sai API Key. Vào SePay → Webhooks → sửa webhook, chọn chứng thực "API Key" và dán đúng chuỗi giống hệt biến SEPAY_API_KEY trên Railway (không dấu cách).';
+      else if (last.result === 'test' && !d.log.some((x) => x.result !== 'test')) advice = 'Webhook đã thông (SePay gửi tin thử thành công). Giờ chuyển khoản thật vào tài khoản cho một đơn QR. Nếu khoản đó không hiện ở mục "Giao dịch" trên SePay thì tài khoản ngân hàng chưa liên kết xong với SePay.';
       else if (last.result === 'nocode') advice = 'SePay đã gọi tới nhưng nội dung chuyển khoản không có mã đơn. Khách phải quét mã QR trên trang đơn hàng (nội dung tự điền mã DH…), không tự gõ nội dung khác. Đơn này bạn xác nhận tay ở tab Đơn hàng.';
       box.replaceChildren(
         el('div', { class: 'pc-list' },

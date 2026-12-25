@@ -351,6 +351,10 @@ app.post('/api/webhooks/sepay', (req, res) => {
   // Có ngân hàng dính liền chữ vào mã (vd "DHABC12345FT..."), nên dò thêm theo mã đơn có thật
   const squashed = content.replace(/ /g, '');
   const order = orders.find((o) => codes.includes(o.code)) || orders.find((o) => squashed.includes(o.code));
+  if (!order && /SEPAY\s*TEST/.test(content)) {
+    logWebhook({ result: 'test', ...brief });
+    return res.json({ success: true, note: 'Webhook thử của SePay' });
+  }
   if (!order) {
     logWebhook({ result: codes.length ? 'notfound' : 'nocode', code: codes[0] || '', ...brief });
     return res.json({ success: true, note: codes.length ? 'Mã đơn không tồn tại' : 'Không thấy mã đơn trong nội dung' });
