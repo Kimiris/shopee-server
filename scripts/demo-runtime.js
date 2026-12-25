@@ -166,7 +166,7 @@ api = async function (url, options = {}) {
       if (name.length < 2) fail('Tên sản phẩm cần từ 2 đến 120 ký tự.');
       if (!(Number.isInteger(b.price) && b.price >= 1000)) fail('Giá bán phải là số nguyên từ 1000 trở lên.');
       const imgs = Array.isArray(b.images) ? b.images.slice(0, 10) : b.image ? [b.image] : [];
-      const v = cleanVariants(b, imgs, fail);
+      const v = cleanVariants(b, (x) => imgs.includes(x) || /^data:image\/(jpeg|png|webp);base64,/.test(x), fail);
       if (!v.stockBy && !(Number.isInteger(b.stock) && b.stock >= 0)) fail('Tồn kho phải là số nguyên từ 0 trở lên.');
       const p = {
         name, category: b.category, activities: b.activities || [], price: b.price,

@@ -73,8 +73,10 @@
   }
 
   // Làm sạch phần phân loại gửi lên từ trang quản lý.
-  // err(msg) phải ném lỗi. images = danh sách ảnh hợp lệ của sản phẩm.
-  function cleanVariants(body, images, err) {
+  // err(msg) phải ném lỗi. isImage(x) = true nếu x là đường dẫn ảnh hợp lệ
+  // (ảnh màu riêng, không tính vào giới hạn ảnh của sản phẩm).
+  function cleanVariants(body, isImage, err) {
+    if (Array.isArray(isImage)) { const list = isImage; isImage = (x) => list.includes(x); }
     const text = (v) => String(v == null ? '' : v).trim();
     const bad = (x) => x.includes(SEP);
 
@@ -90,7 +92,7 @@
       if (bad(name)) err('Tên màu không được chứa ký tự "|".');
       if (colors.some((x) => x.name.toLowerCase() === name.toLowerCase())) err(`Màu "${name}" bị trùng.`);
       const color = { name, hex: /^#[0-9a-fA-F]{6}$/.test(c.hex) ? c.hex.toLowerCase() : '#cccccc' };
-      if (c.image && images.includes(c.image)) color.image = c.image;
+      if (c.image && isImage(String(c.image))) color.image = String(c.image);
       colors.push(color);
     }
     if (colors.length > MAX_COLORS) err(`Tối đa ${MAX_COLORS} màu.`);
@@ -115,7 +117,13 @@
     return out;
   }
 
-  const api = { variantKey, colorNames, findColor, hasVariants, variantStock, variantLabel, checkVariant, checkStock, applyStock, cleanVariants };
+  // Ảnh riêng của các màu (không trùng với ảnh sản phẩm)
+  function colorImages(p) {
+    const own = p.images && p.images.length ? p.images : p.image ? [p.image] : [];
+    return [...new Set((p.colors || []).map((c) => c.image).filter((x) => x && !own.includes(x)))];
+  }
+
+  const api = { colorImages, variantKey, colorNames, findColor, hasVariants, variantStock, variantLabel, checkVariant, checkStock, applyStock, cleanVariants };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

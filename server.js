@@ -7,7 +7,7 @@
 
 require('dotenv').config(); // Đọc cấu hình từ file .env
 const express = require('express');
-const { checkVariant, checkStock, applyStock, cleanVariants } = require('./public/js/variants.js');
+const { checkVariant, checkStock, applyStock, cleanVariants, colorImages } = require('./public/js/variants.js');
 const { mergeSite, addMissingTaxonomy, siteImages, cleanSite } = require('./public/js/site-rules.js');
 const fs = require('fs');
 const path = require('path');
@@ -384,7 +384,8 @@ function slugify(text) {
 
 const IMAGE_PATH = /^\/uploads\/[a-f0-9]{16}\.(jpg|png|webp)$/;
 const MAX_IMAGES = 10;
-const imagesOf = (p) => (p.images && p.images.length ? p.images : p.image ? [p.image] : []);
+// Mọi ảnh của sản phẩm: ảnh chính + ảnh riêng của từng màu
+const imagesOf = (p) => [...(p.images && p.images.length ? p.images : p.image ? [p.image] : []), ...colorImages(p)];
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // Kiểm tra và làm sạch dữ liệu sản phẩm gửi lên từ trang quản lý
@@ -410,7 +411,7 @@ function cleanProduct(body) {
   if (images.length > MAX_IMAGES) err(`Tối đa ${MAX_IMAGES} ảnh cho mỗi sản phẩm.`);
   if (images.some((x) => !IMAGE_PATH.test(x))) err('Ảnh không hợp lệ, hãy tải ảnh lên lại.');
   // Phân loại: màu sắc + size (+ tồn kho riêng từng phân loại nếu có)
-  const v = cleanVariants(body, images, err);
+  const v = cleanVariants(body, (x) => IMAGE_PATH.test(x), err);
   const stock = v.stockBy ? v.stock : int(body.stock, 'Tồn kho');
   const sizes = v.sizes;
   const color = /^#[0-9a-fA-F]{6}$/.test(body.color) ? body.color : '#f2f2f0';
