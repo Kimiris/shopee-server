@@ -27,7 +27,8 @@
     "image": "",
     "buttons": [
       { "label": "Đồ chạy trail", "link": "/san-pham.html?act=chay-trail" },
-      { "label": "Đồ trekking", "link": "/san-pham.html?act=trekking" }
+      { "label": "Đồ trekking", "link": "/san-pham.html?act=trekking" },
+      { "label": "Đồ chạy bộ", "link": "/san-pham.html?act=chay-bo" }
     ]
   },
   "home": {
