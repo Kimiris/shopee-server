@@ -404,22 +404,62 @@
             el('button', { type: 'button', class: 'preset', title: `Thêm màu ${n}`, onclick: () => addColor(n, h) },
               el('span', { class: 'dot', style: `background:${h}` }), n)));
       }
+      // Ô ảnh của từng màu: tải ảnh mới lên, hoặc chọn lại ảnh đã có của sản phẩm
+      let colorMenu = null;
+      const closeColorMenu = () => { colorMenu?.remove(); colorMenu = null; };
+      async function uploadColorImage(c, file) {
+        if (!file || !file.type.startsWith('image/')) { if (file) toast('Hãy chọn file ảnh'); return; }
+        if (d.images.length + uploading >= MAX_IMAGES) { toast(`Sản phẩm đã đủ ${MAX_IMAGES} ảnh. Bỏ bớt ảnh rồi thử lại.`); return; }
+        c.uploading = true; uploading++; drawImage();
+        try {
+          const dataUrl = await resizeImage(file);
+          const { url } = await adminApi('/api/admin/upload', { method: 'POST', body: JSON.stringify({ dataUrl }) });
+          d.images.push(url);
+          c.image = url;
+        } catch (e) { toast(e.message); }
+        delete c.uploading; uploading--; drawImage();
+      }
+      function colorImageBox(c) {
+        const file = el('input', { type: 'file', accept: 'image/*', hidden: true,
+          onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; uploadColorImage(c, f); } });
+        const label = c.name.trim() || 'màu này';
+        const box = el('div', { class: 'color-pic' + (c.image ? ' has' : '') },
+          el('button', { type: 'button', class: 'color-pic-btn',
+            title: c.image ? `Đổi ảnh ${label}` : `Thêm ảnh ${label}`, 'aria-label': c.image ? `Đổi ảnh ${label}` : `Thêm ảnh ${label}`,
+            onclick: (e) => {
+              e.stopPropagation();
+              if (c.uploading) return;
+              const others = d.images.filter((src) => src !== c.image);
+              if (!c.image && !others.length) { file.click(); return; }   // chưa có ảnh nào: mở chọn file luôn
+              const open = colorMenu && colorMenu.parentNode === box;
+              closeColorMenu();
+              if (open) return;
+              colorMenu = el('div', { class: 'color-pic-menu', onclick: (ev) => ev.stopPropagation() },
+                el('button', { type: 'button', class: 'color-pic-up', onclick: () => { closeColorMenu(); file.click(); } }, '⬆ Tải ảnh mới lên'),
+                others.length ? el('small', {}, 'Hoặc chọn ảnh đã có:') : '',
+                others.length ? el('div', { class: 'color-pic-grid' }, ...others.map((src) =>
+                  el('button', { type: 'button', title: 'Dùng ảnh này', onclick: () => { c.image = src; closeColorMenu(); drawColors(); } },
+                    el('img', { src, alt: '' })))) : '',
+                c.image ? el('button', { type: 'button', class: 'color-pic-off', onclick: () => { delete c.image; closeColorMenu(); drawColors(); } }, 'Bỏ gắn ảnh') : '');
+              box.append(colorMenu);
+            } },
+          c.uploading ? el('span', { class: 'color-pic-wait' }, '…')
+            : c.image ? el('img', { src: c.image, alt: '' }) : el('span', {}, '＋', el('small', {}, 'Ảnh'))),
+          file);
+        return box;
+      }
+      document.addEventListener('click', closeColorMenu);
+
       function drawColors() {
-        colorRows.replaceChildren(...d.colors.map((c, i) => {
-          const preview = el('span', { class: 'color-img' }, c.image ? el('img', { src: c.image, alt: '' }) : '');
-          return el('div', { class: 'color-row' },
-            el('input', { type: 'color', value: c.hex || '#cccccc', 'aria-label': 'Chọn màu', title: 'Bấm để chọn màu',
-              oninput: (e) => { c.hex = e.target.value; drawGrid(); } }),
-            el('input', { value: c.name, maxlength: 30, placeholder: 'Tên màu, ví dụ: Đen', 'aria-label': 'Tên màu',
-              oninput: (e) => renameColor(c, e.target.value) }),
-            d.images.length ? el('select', { 'aria-label': 'Ảnh của màu này', title: 'Khách chọn màu này sẽ thấy ảnh này',
-              onchange: (e) => { if (e.target.value) c.image = e.target.value; else delete c.image; drawColors(); } },
-              el('option', { value: '' }, 'Không gắn ảnh'),
-              ...d.images.map((src, j) => el('option', { value: src, selected: c.image === src }, `Ảnh ${j + 1}${j === 0 ? ' (chính)' : ''}`))) : '',
-            d.images.length ? preview : '',
-            el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Bỏ màu này', title: 'Bỏ màu này',
-              onclick: () => { d.colors.splice(i, 1); drawColors(); } }, '✕'));
-        }));
+        closeColorMenu();
+        colorRows.replaceChildren(...d.colors.map((c, i) => el('div', { class: 'color-row' },
+          colorImageBox(c),
+          el('input', { type: 'color', value: c.hex || '#cccccc', 'aria-label': 'Chọn màu', title: 'Bấm để chọn màu (chấm màu nhỏ)',
+            oninput: (e) => { c.hex = e.target.value; drawGrid(); } }),
+          el('input', { value: c.name, maxlength: 30, placeholder: 'Tên màu, ví dụ: Đen', 'aria-label': 'Tên màu',
+            oninput: (e) => renameColor(c, e.target.value) }),
+          el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Bỏ màu này', title: 'Bỏ màu này',
+            onclick: () => { d.colors.splice(i, 1); drawColors(); } }, '✕'))));
         drawPresets();
         drawGrid();
       }
@@ -467,7 +507,7 @@
       const variantPanel = el('div', { class: 'variant-panel' },
         el('div', { class: 'variant-title' }, 'Phân loại hàng', el('small', {}, 'Không bắt buộc. Khách sẽ chọn màu / size khi mua.')),
         el('div', { class: 'field' }, el('label', {}, 'Màu sắc'), colorRows, colorPresets,
-          el('small', {}, 'Gắn ảnh cho màu: khách bấm chọn màu nào thì ảnh màu đó hiện lên.')),
+          el('small', {}, 'Bấm ô ＋ Ảnh bên trái mỗi màu để tải ảnh màu đó lên. Khách bấm chọn màu nào thì ảnh màu đó hiện ra. Ảnh màu cũng được thêm vào bộ ảnh sản phẩm.')),
         el('div', { class: 'field' }, el('label', {}, 'Size'), sizeInput, sizePresets,
           el('small', {}, 'Cách nhau bằng dấu phẩy. Để trống nếu sản phẩm không có size.')),
         variantToggle,
