@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đơn hàng</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="order-wrap" id="main">
+    <div class="empty">Đang tải đơn hàng…</div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    const code = (param('code') || '').toUpperCase();
+    const main = document.getElementById('main');
+    let timer = null;
+
+    function copyBtn(text) {
+      return el('button', {
+        class: 'copy', type: 'button',
+        onclick: () => navigator.clipboard.writeText(String(text)).then(() => toast('Đã sao chép')),
+      }, 'Sao chép');
+    }
+
+    function pillFor(o) {
+      if (o.status === 'da_huy') return el('span', { class: 'pill bad' }, 'Đã hủy');
+      if (o.paymentStatus === 'da_thanh_toan') return el('span', { class: 'pill ok' }, 'Đã thanh toán');
+      return el('span', { class: 'pill wait' }, o.paymentMethod === 'cod' ? 'Trả khi nhận hàng' : 'Chờ thanh toán');
+    }
+
+    function render(o) {
+      const waitingQR = o.qr && o.status !== 'da_huy';
+      const paid = o.paymentStatus === 'da_thanh_toan';
+
+      const hero = el('div', { class: 'status-hero' },
+        el('div', { class: 'big' }, paid ? '✅' : waitingQR ? '📱' : '🎉'),
+        el('h1', {}, paid ? 'Thanh toán thành công!' : waitingQR ? 'Quét mã để thanh toán' : 'Đặt hàng thành công!'),
+        el('p', {}, 'Mã đơn: ', el('b', {}, o.code), ' ', copyBtn(o.code))
+      );
+
+      const blocks = [hero];
+
+      if (waitingQR) {
+        blocks.push(
+          el('div', { class: 'panel', style: 'margin-bottom:20px' },
+            el('div', { class: 'qr-box' },
+              el('img', { src: o.qr.imageUrl, alt: 'Mã QR chuyển khoản', width: 300, height: 300 }),
+              el('div', {},
+                el('div', { class: 'bank-row' }, el('span', {}, 'Ngân hàng'), el('b', {}, o.qr.bankId)),
+                el('div', { class: 'bank-row' }, el('span', {}, 'Số tài khoản'), el('div', {}, el('b', {}, o.qr.accountNo), copyBtn(o.qr.accountNo))),
+                el('div', { class: 'bank-row' }, el('span', {}, 'Chủ tài khoản'), el('b', {}, o.qr.accountName)),
+                el('div', { class: 'bank-row' }, el('span', {}, 'Số tiền'), el('div', {}, el('b', { style: 'color:var(--orange)' }, formatVND(o.qr.amount)), copyBtn(o.qr.amount))),
+                el('div', { class: 'bank-row' }, el('span', {}, 'Nội dung CK'), el('div', {}, el('b', { style: 'color:var(--blue)' }, o.qr.content), copyBtn(o.qr.content))),
+                el('div', { class: 'waiting' }, el('div', { class: 'spinner' }),
+                  'Đang chờ thanh toán… Trang sẽ tự cập nhật ngay khi nhận được tiền.'),
+                el('p', { style: 'font-size:13px;color:var(--muted)' }, '⚠️ Giữ nguyên nội dung chuyển khoản là mã đơn để hệ thống tự nhận diện.')
+              )
+            )
+          )
+        );
+      } else if (paid) {
+        blocks.push(el('div', { class: 'success-box', style: 'margin-bottom:20px' }, 'Shop đã nhận được tiền và đang chuẩn bị hàng cho bạn. Cảm ơn bạn! 🙌'));
+      } else if (o.paymentMethod === 'cod' && o.status !== 'da_huy') {
+        blocks.push(el('div', { class: 'success-box', style: 'margin-bottom:20px' }, `Bạn sẽ thanh toán ${formatVND(o.total)} khi nhận hàng. Shop sẽ gọi xác nhận trong thời gian sớm nhất.`));
+      }
+
+      blocks.push(
+        el('div', { class: 'panel' },
+          el('h2', {}, 'Chi tiết đơn hàng'),
+          el('div', { class: 'sum-row' }, el('span', {}, 'Người nhận'), el('b', {}, o.customerName)),
+          el('div', { class: 'sum-row' }, el('span', {}, 'Thanh toán'), el('span', {}, METHOD_LABEL[o.paymentMethod], ' ', pillFor(o))),
+          el('div', { class: 'sum-row' }, el('span', {}, 'Trạng thái'), el('span', { class: 'pill info' }, STATUS_LABEL[o.status])),
+          el('hr', { style: 'border:0;border-top:1px solid var(--line);margin:12px 0' }),
+          ...o.items.map((i) =>
+            el('div', { class: 'sum-row' }, el('span', {}, `${i.name} (${i.size}) × ${i.qty}`), el('span', {}, formatVND(i.price * i.qty)))
+          ),
+          el('div', { class: 'sum-row' }, el('span', {}, 'Phí vận chuyển'), el('span', {}, o.shippingFee ? formatVND(o.shippingFee) : 'Miễn phí')),
+          el('div', { class: 'sum-row sum-total' }, el('span', {}, 'Tổng cộng'), el('span', {}, formatVND(o.total)))
+        ),
+        el('p', { style: 'text-align:center;margin-top:24px' }, el('a', { href: '/san-pham.html', class: 'btn btn-outline' }, 'Tiếp tục mua sắm'))
+      );
+
+      main.replaceChildren(...blocks);
+
+      // Đang chờ QR: cứ 4 giây hỏi server một lần xem đã nhận tiền chưa
+      clearTimeout(timer);
+      if (waitingQR) timer = setTimeout(load, 4000);
+    }
+
+    async function load() {
+      try {
+        const o = await api(`/api/orders/${encodeURIComponent(code)}`);
+        const wasWaiting = document.querySelector('.spinner');
+        render(o);
+        if (wasWaiting && o.paymentStatus === 'da_thanh_toan') toast('🎉 Đã nhận được thanh toán!');
+      } catch (e) {
+        main.replaceChildren(el('div', { class: 'empty' }, e.message, ' ', el('a', { href: '/tra-cuu.html', class: 'link-more' }, 'Tra cứu đơn khác')));
+      }
+    }
+
+    startPage({ needProducts: false }).then(load);
+  </script>
+</body>
+</html>

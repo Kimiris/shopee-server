@@ -1,0 +1,5 @@
+node_modules
+.env
+# Đơn hàng thật của khách: không đưa lên GitHub
+data/orders.json
+data/*.tmp

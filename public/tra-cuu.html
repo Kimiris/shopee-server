@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tra cứu đơn hàng</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="order-wrap" style="max-width:560px">
+    <div class="panel">
+      <h2>Tra cứu đơn hàng</h2>
+      <form id="f">
+        <div class="field">
+          <label for="code">Mã đơn hàng</label>
+          <input id="code" name="code" placeholder="Ví dụ: DH7K2M9QXA" required style="text-transform:uppercase">
+        </div>
+        <button class="btn btn-primary btn-block">Tra cứu</button>
+      </form>
+      <div id="mine"></div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    startPage({ needProducts: false }).then(() => {
+      document.getElementById('f').addEventListener('submit', (e) => {
+        e.preventDefault();
+        navigate('/order.html?code=' + encodeURIComponent(e.target.code.value.trim().toUpperCase()));
+      });
+      // Các đơn khách đã đặt trên máy này
+      const mine = JSON.parse(localStorage.getItem('don-cua-toi') || '[]');
+      if (mine.length) {
+        document.getElementById('mine').replaceChildren(
+          el('h3', { style: 'margin-top:24px;font-size:16px' }, 'Đơn bạn đã đặt trên máy này'),
+          ...mine.map((c) => el('a', { href: `/order.html?code=${c}`, class: 'bank-row' }, el('b', {}, c), el('span', {}, 'Xem →')))
+        );
+      }
+    });
+  </script>
+</body>
+</html>

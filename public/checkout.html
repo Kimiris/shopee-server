@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thanh toán</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="container">
+    <form class="checkout" id="form" novalidate>
+      <div>
+        <div class="panel" style="margin-bottom:20px">
+          <h2>1. Thông tin giao hàng</h2>
+          <div class="two">
+            <div class="field"><label for="name">Họ và tên *</label><input id="name" name="name" autocomplete="name" required></div>
+            <div class="field"><label for="phone">Số điện thoại *</label><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></div>
+          </div>
+          <div class="field"><label for="address">Địa chỉ nhận hàng *</label><input id="address" name="address" autocomplete="street-address" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" required></div>
+          <div class="field"><label for="note">Ghi chú</label><textarea id="note" name="note" rows="2" placeholder="Ví dụ: giao giờ hành chính, gọi trước khi giao…"></textarea></div>
+        </div>
+
+        <div class="panel">
+          <h2>2. Phương thức thanh toán</h2>
+          <label class="pay-opt">
+            <input type="radio" name="pay" value="cod" checked>
+            <div><b>💵 Thanh toán khi nhận hàng (COD)</b><small>Kiểm tra hàng rồi mới trả tiền cho shipper.</small></div>
+          </label>
+          <label class="pay-opt" id="qr-opt">
+            <input type="radio" name="pay" value="qr">
+            <div><b>📱 Chuyển khoản qua mã QR</b><small>Quét bằng app ngân hàng bất kỳ. Đơn được xác nhận tự động trong vài giây.</small></div>
+          </label>
+        </div>
+      </div>
+
+      <aside class="panel summary">
+        <h2>Đơn hàng của bạn</h2>
+        <div id="lines"></div>
+        <div class="sum-row"><span>Tạm tính</span><span id="subtotal"></span></div>
+        <div class="sum-row"><span>Phí vận chuyển</span><span id="ship"></span></div>
+        <div class="sum-row sum-total"><span>Tổng cộng</span><span id="total"></span></div>
+        <div id="error" class="error" hidden style="margin-top:14px"></div>
+        <button class="btn btn-primary btn-block" id="submit" style="margin-top:14px;padding:15px">Đặt hàng</button>
+        <p style="font-size:12px;color:var(--muted);text-align:center;margin:10px 0 0">Bằng việc đặt hàng, bạn đồng ý với chính sách đổi trả của shop.</p>
+      </aside>
+    </form>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    startPage().then(() => {
+      const form = document.getElementById('form');
+      const errorBox = document.getElementById('error');
+
+      // Tắt lựa chọn QR nếu shop chưa cấu hình ngân hàng
+      if (!CONFIG.qrEnabled) {
+        const opt = document.getElementById('qr-opt');
+        opt.classList.add('disabled');
+        opt.querySelector('input').disabled = true;
+        opt.querySelector('small').textContent = 'Shop chưa bật thanh toán QR.';
+      }
+
+      function drawSummary() {
+        const lines = Cart.lines();
+        if (!lines.length) {
+          document.querySelector('main').replaceChildren(
+            el('div', { class: 'empty' }, el('div', { style: 'font-size:56px' }, '🛒'), el('p', {}, 'Giỏ hàng đang trống.'),
+              el('a', { href: '/san-pham.html', class: 'btn btn-primary' }, 'Tiếp tục mua sắm'))
+          );
+          return;
+        }
+        document.getElementById('lines').replaceChildren(
+          ...lines.map((l) =>
+            el('div', { class: 'line-item' },
+              el('div', { class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.product)),
+              el('div', { class: 'line-info' },
+                el('b', {}, l.product.name),
+                el('small', {}, `Size ${l.size} × ${l.qty}`),
+                el('div', { class: 'line-row' }, el('span'), el('b', {}, formatVND(l.product.price * l.qty)))
+              )
+            )
+          )
+        );
+        const sub = Cart.subtotal();
+        const ship = shippingFor(sub);
+        document.getElementById('subtotal').textContent = formatVND(sub);
+        document.getElementById('ship').textContent = ship ? formatVND(ship) : 'Miễn phí';
+        document.getElementById('total').textContent = formatVND(sub + ship);
+      }
+      drawSummary();
+      // Nếu khách sửa giỏ ở ngăn giỏ hàng trượt, cập nhật lại tóm tắt
+      const origSave = Cart.save;
+      Cart.save = (items) => { origSave(items); drawSummary(); };
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorBox.hidden = true;
+        const btn = document.getElementById('submit');
+        btn.disabled = true;
+        btn.textContent = 'Đang đặt hàng…';
+        try {
+          const { code } = await api('/api/orders', {
+            method: 'POST',
+            body: JSON.stringify({
+              customer: {
+                name: form.elements.name.value,
+                phone: form.elements.phone.value,
+                address: form.elements.address.value,
+                note: form.elements.note.value,
+              },
+              items: Cart.get(),
+              paymentMethod: form.elements.pay.value,
+            }),
+          });
+          // Lưu mã đơn để khách tra cứu lại
+          const mine = JSON.parse(localStorage.getItem('don-cua-toi') || '[]');
+          localStorage.setItem('don-cua-toi', JSON.stringify([code, ...mine].slice(0, 20)));
+          Cart.clear();
+          navigate(`/order.html?code=${code}`);
+        } catch (err) {
+          errorBox.textContent = err.message;
+          errorBox.hidden = false;
+          btn.disabled = false;
+          btn.textContent = 'Đặt hàng';
+        }
+      });
+    });
+  </script>
+</body>
+</html>
