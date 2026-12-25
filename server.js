@@ -27,6 +27,8 @@ const SHOP = {
   bankId: process.env.BANK_ID,
   accountNo: process.env.BANK_ACCOUNT_NO,
   accountName: process.env.BANK_ACCOUNT_NAME || '',
+  hotline: process.env.HOTLINE || '',
+  zalo: process.env.ZALO || '',
 };
 // Chỉ bật thanh toán QR khi đã điền đủ thông tin ngân hàng
 const QR_ENABLED = Boolean(SHOP.bankId && SHOP.accountNo);
@@ -124,6 +126,8 @@ app.get('/api/config', (req, res) => {
     shippingFee: SHOP.shippingFee,
     freeShipFrom: SHOP.freeShipFrom,
     qrEnabled: QR_ENABLED,
+    hotline: SHOP.hotline,
+    zalo: SHOP.zalo,
   });
 });
 

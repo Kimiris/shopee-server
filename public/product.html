@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sản phẩm</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="container">
+    <div class="breadcrumb" style="margin-top:20px" id="crumb"></div>
+    <div id="pdp"></div>
+
+    <section class="section" style="padding-top:0">
+      <div class="section-head"><h2>Có thể bạn cũng cần</h2></div>
+      <div class="grid" id="related"></div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    startPage().then(() => {
+      const p = findProduct(param('id'));
+      const box = document.getElementById('pdp');
+      if (!p) {
+        box.replaceChildren(el('div', { class: 'empty' }, 'Không tìm thấy sản phẩm. ', el('a', { href: '/san-pham.html', class: 'link-more' }, 'Xem sản phẩm khác')));
+        return;
+      }
+      document.title = p.name;
+      const cat = CATEGORIES.find((c) => c.id === p.category);
+      document.getElementById('crumb').replaceChildren(
+        el('a', { href: '/' }, 'Trang chủ'), ' / ',
+        cat ? el('a', { href: `/san-pham.html?cat=${cat.id}` }, cat.name) : 'Sản phẩm', ' / ', p.name
+      );
+
+      // Nếu chỉ có 1 size thì chọn sẵn
+      let size = p.sizes.length === 1 ? p.sizes[0] : null;
+      let qty = 1;
+      const off = discountPercent(p);
+      const out = p.stock <= 0;
+
+      const sizeWrap = el('div', { class: 'sizes' });
+      const qtyWrap = el('div');
+      const sizeLabel = el('span', {}, 'Chọn size');
+
+      function drawSizes() {
+        sizeLabel.textContent = size ? `Size: ${size}` : 'Chọn size';
+        sizeWrap.replaceChildren(
+          ...p.sizes.map((s) =>
+            el('button', { type: 'button', class: 'size' + (s === size ? ' active' : ''), onclick: () => { size = s; drawSizes(); } }, s)
+          )
+        );
+      }
+      function drawQty() {
+        qtyWrap.replaceChildren(qtyControl(qty, (q) => { qty = Math.max(1, Math.min(q, p.stock, 20)); drawQty(); }));
+      }
+
+      function addToCart() {
+        if (!size) { toast('Bạn chọn size trước nhé'); return false; }
+        Cart.add(p.id, size, qty);
+        return true;
+      }
+
+      box.replaceChildren(
+        el('div', { class: 'pdp' },
+          el('div', { class: 'pdp-img', style: `background:${p.color}` }, productVisual(p)),
+          el('div', {},
+            el('h1', {}, p.name),
+            el('div', { class: 'price' },
+              el('span', { class: 'price-now' }, formatVND(p.price)),
+              off ? el('span', { class: 'price-old' }, formatVND(p.oldPrice)) : '',
+              off ? el('span', { class: 'save' }, `Tiết kiệm ${off}%`) : ''
+            ),
+            el('div', { class: 'opt-label' }, sizeLabel, el('a', { href: '/chinh-sach.html#size', class: 'link-more', style: 'font-weight:500;font-size:14px' }, 'Bảng size')),
+            sizeWrap,
+            el('div', { class: 'opt-label' }, 'Số lượng'),
+            qtyWrap,
+            el('div', { class: 'stock-note' }, out ? '⛔ Tạm hết hàng' : p.stock <= 5 ? `🔥 Chỉ còn ${p.stock} sản phẩm` : '✅ Còn hàng, giao ngay'),
+            el('div', { class: 'buy-row' },
+              el('button', { class: 'btn btn-outline', disabled: out, onclick: () => { if (addToCart()) { toast('Đã thêm vào giỏ'); openDrawer(); } } }, 'Thêm vào giỏ'),
+              el('button', { class: 'btn btn-primary', disabled: out, onclick: () => { if (addToCart()) location.href = '/checkout.html'; } }, 'Mua ngay')
+            ),
+            el('div', { class: 'policy-box' },
+              el('div', {}, '🚚', el('span', {}, `Miễn phí ship đơn từ ${formatVND(CONFIG.freeShipFrom)}, giao 2–4 ngày toàn quốc`)),
+              el('div', {}, '💵', el('span', {}, 'Thanh toán COD hoặc quét mã QR – xác nhận tự động')),
+              el('div', {}, '🔁', el('span', {}, 'Đổi size miễn phí trong 30 ngày nếu chưa sử dụng'))
+            ),
+            el('div', { class: 'desc' }, el('h3', {}, 'Mô tả sản phẩm'), el('p', {}, p.description))
+          )
+        )
+      );
+      drawSizes();
+      drawQty();
+
+      // Sản phẩm liên quan: cùng hoạt động, khác sản phẩm này
+      const related = PRODUCTS.filter(
+        (x) => x.id !== p.id && x.stock > 0 && (x.activities || []).some((a) => (p.activities || []).includes(a))
+      ).slice(0, 4);
+      document.getElementById('related').replaceChildren(...related.map(productCard));
+    });
+  </script>
+</body>
+</html>

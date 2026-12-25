@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đồ leo núi & chạy trail chính hãng</title>
+  <meta name="description" content="Giày trail, balo leo núi, áo gió, vest nước và phụ kiện outdoor. COD toàn quốc, thanh toán QR tự động.">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main>
+    <!-- BANNER -->
+    <section class="hero">
+      <div class="hero-inner">
+        <span class="hero-tag">⛰️ Bộ sưu tập mùa săn mây</span>
+        <h1>Sẵn sàng cho <span>mọi cung đường</span> – từ đỉnh núi tới đường mòn</h1>
+        <p>Giày trail bám đá, balo trekking, áo gió chống nước và phụ kiện chạy đêm. Thử tận tay, đổi trả 30 ngày.</p>
+        <div class="hero-actions">
+          <a href="/san-pham.html?act=chay-trail" class="btn btn-primary">Đồ chạy trail</a>
+          <a href="/san-pham.html?act=leo-nui" class="btn btn-outline">Đồ leo núi</a>
+        </div>
+      </div>
+      <!-- Hình dãy núi vẽ bằng SVG -->
+      <svg class="hero-mountains" viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 220 L0 150 L180 60 L300 130 L460 20 L640 140 L760 90 L900 160 L1080 40 L1240 130 L1440 70 L1440 220 Z" fill="#1f6fe0" opacity=".35"/>
+        <path d="M0 220 L0 180 L220 110 L380 170 L560 90 L720 175 L900 120 L1100 185 L1280 110 L1440 160 L1440 220 Z" fill="#2a2e35"/>
+        <path d="M455 22 L480 40 L470 42 L460 34 L448 44 L440 40 Z M1075 42 L1100 60 L1090 62 L1080 54 L1068 64 L1060 60 Z" fill="#ffc21a"/>
+        <path d="M0 220 L0 205 L1440 195 L1440 220 Z" fill="#fff"/>
+      </svg>
+    </section>
+
+    <!-- DANH MỤC -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div><h2>Mua theo danh mục</h2><p>Chọn nhanh món bạn cần cho chuyến đi</p></div>
+        </div>
+        <div class="cat-grid" id="cat-grid"></div>
+      </div>
+    </section>
+
+    <!-- HÀNG MỚI -->
+    <section class="section section-sand">
+      <div class="container">
+        <div class="section-head">
+          <div><h2>Hàng mới về</h2><p>Vừa cập bến, nóng hổi cho mùa giải mới</p></div>
+          <a class="link-more" href="/san-pham.html?sort=new">Xem tất cả →</a>
+        </div>
+        <div class="grid" id="new-grid"></div>
+      </div>
+    </section>
+
+    <!-- BÁN CHẠY -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div><h2>Bán chạy nhất</h2><p>Được dân chạy trail & trekker chọn nhiều nhất</p></div>
+          <a class="link-more" href="/san-pham.html">Xem tất cả →</a>
+        </div>
+        <div class="grid" id="best-grid"></div>
+      </div>
+    </section>
+
+    <!-- THEO HOẠT ĐỘNG -->
+    <section class="section section-sand">
+      <div class="container">
+        <div class="section-head">
+          <div><h2>Set đồ cho chuyến đi</h2><p>Chọn hoạt động, chúng mình gợi ý đủ bộ</p></div>
+          <div class="tabs" id="act-tabs" role="tablist"></div>
+        </div>
+        <div class="grid" id="act-grid"></div>
+      </div>
+    </section>
+
+    <!-- CAM KẾT -->
+    <section class="section">
+      <div class="container perks">
+        <div class="perk"><div class="ico">🚚</div><div><b>Miễn phí vận chuyển</b><small id="perk-ship">Cho đơn từ 1.000.000₫</small></div></div>
+        <div class="perk"><div class="ico">💵</div><div><b>COD & QR tự động</b><small>Trả khi nhận hoặc quét mã, xác nhận ngay</small></div></div>
+        <div class="perk"><div class="ico">🔁</div><div><b>Đổi trả 30 ngày</b><small>Đổi size miễn phí nếu chưa vừa</small></div></div>
+        <div class="perk"><div class="ico">🧭</div><div><b>Tư vấn từ người đi thật</b><small>Chọn đồ đúng cung, đúng thời tiết</small></div></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    startPage().then(() => {
+      document.getElementById('perk-ship').textContent = 'Cho đơn từ ' + formatVND(CONFIG.freeShipFrom);
+
+      // Ô danh mục
+      document.getElementById('cat-grid').replaceChildren(
+        ...CATEGORIES.map((c) =>
+          el('a', { class: 'cat-tile', href: `/san-pham.html?cat=${c.id}` },
+            el('div', { class: 'emoji' }, c.emoji), el('b', {}, c.name), el('small', {}, c.hint))
+        )
+      );
+
+      const fill = (id, list) =>
+        document.getElementById(id).replaceChildren(...list.slice(0, 4).map(productCard));
+
+      fill('new-grid', PRODUCTS.filter((p) => p.isNew));
+      fill('best-grid', PRODUCTS.filter((p) => p.bestseller));
+
+      // Tab theo hoạt động
+      const tabs = document.getElementById('act-tabs');
+      function showActivity(actId) {
+        tabs.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.id === actId));
+        fill('act-grid', PRODUCTS.filter((p) => (p.activities || []).includes(actId) && p.stock > 0));
+      }
+      tabs.replaceChildren(
+        ...ACTIVITIES.map((a) =>
+          el('button', { class: 'tab', role: 'tab', 'data-id': a.id, onclick: () => showActivity(a.id) }, a.name)
+        )
+      );
+      showActivity(ACTIVITIES[0].id);
+    });
+  </script>
+</body>
+</html>

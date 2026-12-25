@@ -1,6 +1,24 @@
 // =============================================================
 //  CÁC HÀM DÙNG CHUNG CHO MỌI TRANG
+//  - Định dạng tiền, gọi API, giỏ hàng
+//  - Tự chèn header, giỏ hàng trượt, footer, nút liên hệ vào trang
 // =============================================================
+
+// Danh mục sản phẩm (sửa ở đây nếu muốn thêm/bớt danh mục)
+const CATEGORIES = [
+  { id: 'ao', name: 'Áo', emoji: '🧥', hint: 'Áo gió, áo chạy' },
+  { id: 'quan', name: 'Quần', emoji: '👖', hint: 'Trekking, short' },
+  { id: 'giay', name: 'Giày', emoji: '🥾', hint: 'Trail, trekking' },
+  { id: 'balo', name: 'Balo & Vest', emoji: '🎒', hint: 'Balo, vest nước' },
+  { id: 'phu-kien', name: 'Phụ kiện', emoji: '🔦', hint: 'Gậy, đèn, tất, mũ' },
+];
+const ACTIVITIES = [
+  { id: 'leo-nui', name: 'Leo núi & Trekking' },
+  { id: 'chay-trail', name: 'Chạy trail' },
+];
+
+let CONFIG = { shopName: 'Trail & Peak', shippingFee: 30000, freeShipFrom: 1000000, qrEnabled: false };
+let PRODUCTS = [];
 
 // Định dạng tiền: 1890000 -> "1.890.000₫"
 function formatVND(n) {
@@ -13,6 +31,7 @@ function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'class') node.className = v;
+    else if (k === 'style') node.style.cssText = v;
     else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
     else if (v !== false && v != null) node.setAttribute(k, v);
   }
@@ -34,6 +53,16 @@ async function api(url, options = {}) {
   return data;
 }
 
+const param = (name) => new URLSearchParams(location.search).get(name);
+const findProduct = (id) => PRODUCTS.find((p) => p.id === id);
+const discountPercent = (p) => (p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
+
+// Ảnh sản phẩm: dùng ảnh thật nếu có trường "image", không thì dùng emoji
+function productVisual(p) {
+  if (p.image) return el('img', { src: p.image, alt: p.name, loading: 'lazy' });
+  return el('span', { 'aria-hidden': 'true' }, p.emoji || '📦');
+}
+
 // ---------------- Giỏ hàng (lưu trong trình duyệt) ----------------
 const CART_KEY = 'gio-hang';
 
@@ -48,18 +77,19 @@ const Cart = {
   save(items) {
     localStorage.setItem(CART_KEY, JSON.stringify(items));
     updateCartBadge();
+    renderDrawer();
   },
   add(id, size, qty = 1) {
     const items = Cart.get();
     const found = items.find((i) => i.id === id && i.size === size);
-    if (found) found.qty += qty;
+    if (found) found.qty = Math.min(found.qty + qty, 20);
     else items.push({ id, size, qty });
     Cart.save(items);
   },
   setQty(id, size, qty) {
     let items = Cart.get();
     if (qty <= 0) items = items.filter((i) => !(i.id === id && i.size === size));
-    else items.find((i) => i.id === id && i.size === size).qty = qty;
+    else items.find((i) => i.id === id && i.size === size).qty = Math.min(qty, 20);
     Cart.save(items);
   },
   clear() {
@@ -68,7 +98,20 @@ const Cart = {
   count() {
     return Cart.get().reduce((s, i) => s + i.qty, 0);
   },
+  // Ghép giỏ hàng với thông tin sản phẩm, bỏ món không còn tồn tại
+  lines() {
+    return Cart.get()
+      .map((i) => ({ ...i, product: findProduct(i.id) }))
+      .filter((l) => l.product);
+  },
+  subtotal() {
+    return Cart.lines().reduce((s, l) => s + l.product.price * l.qty, 0);
+  },
 };
+
+function shippingFor(subtotal) {
+  return subtotal === 0 || subtotal >= CONFIG.freeShipFrom ? 0 : CONFIG.shippingFee;
+}
 
 function updateCartBadge() {
   const badge = document.getElementById('cart-count');
@@ -79,16 +122,270 @@ function updateCartBadge() {
   }
 }
 
-// Hiển thị tên shop lấy từ server
-async function loadConfig() {
-  const cfg = await api('/api/config');
-  document.querySelectorAll('[data-shop-name]').forEach((n) => (n.textContent = cfg.shopName));
-  return cfg;
+// ---------------- Header ----------------
+function renderHeader() {
+  const mount = document.getElementById('site-header');
+  if (!mount) return;
+  const current = param('cat');
+
+  const nav = el(
+    'nav',
+    { class: 'nav', id: 'nav' },
+    el('a', { href: '/san-pham.html', class: location.pathname.includes('san-pham') && !current ? 'active' : '' }, 'Tất cả'),
+    CATEGORIES.map((c) =>
+      el('a', { href: `/san-pham.html?cat=${c.id}`, class: current === c.id ? 'active' : '' }, c.name)
+    )
+  );
+
+  const search = el(
+    'form',
+    {
+      class: 'search',
+      role: 'search',
+      onsubmit: (e) => {
+        e.preventDefault();
+        const q = e.target.q.value.trim();
+        location.href = '/san-pham.html' + (q ? `?q=${encodeURIComponent(q)}` : '');
+      },
+    },
+    el('input', { name: 'q', placeholder: 'Tìm giày, balo, áo gió…', value: param('q') || '' }),
+    el('button', { type: 'submit', 'aria-label': 'Tìm kiếm' }, '🔍')
+  );
+
+  mount.replaceChildren(
+    el(
+      'div',
+      { class: 'topbar' },
+      'Miễn phí ship đơn từ ',
+      el('b', {}, formatVND(CONFIG.freeShipFrom)),
+      ' · COD toàn quốc · Thanh toán QR xác nhận tự động'
+    ),
+    el(
+      'header',
+      { class: 'header' },
+      el(
+        'div',
+        { class: 'container header-inner' },
+        el(
+          'button',
+          { class: 'icon-btn menu-toggle', 'aria-label': 'Menu', onclick: () => nav.classList.toggle('open') },
+          '☰'
+        ),
+        el('a', { href: '/', class: 'logo' }, el('span', { class: 'logo-mark' }, '▲'), CONFIG.shopName),
+        nav,
+        el(
+          'div',
+          { class: 'header-actions' },
+          search,
+          el(
+            'button',
+            { class: 'icon-btn', 'aria-label': 'Giỏ hàng', onclick: openDrawer },
+            '🛒',
+            el('span', { class: 'badge', id: 'cart-count', hidden: true }, '0')
+          )
+        )
+      )
+    )
+  );
+  updateCartBadge();
 }
 
-// Thông báo nhỏ góc màn hình
+// ---------------- Giỏ hàng trượt ----------------
+function openDrawer() {
+  renderDrawer();
+  document.getElementById('drawer')?.classList.add('open');
+  document.getElementById('overlay')?.classList.add('open');
+}
+function closeDrawer() {
+  document.getElementById('drawer')?.classList.remove('open');
+  document.getElementById('overlay')?.classList.remove('open');
+}
+
+function qtyControl(value, onChange) {
+  return el(
+    'div',
+    { class: 'qty' },
+    el('button', { type: 'button', 'aria-label': 'Giảm', onclick: () => onChange(value - 1) }, '−'),
+    el('input', {
+      value,
+      inputmode: 'numeric',
+      'aria-label': 'Số lượng',
+      onchange: (e) => onChange(Math.max(0, parseInt(e.target.value, 10) || 0)),
+    }),
+    el('button', { type: 'button', 'aria-label': 'Tăng', onclick: () => onChange(value + 1) }, '+')
+  );
+}
+
+function renderDrawer() {
+  let drawer = document.getElementById('drawer');
+  if (!drawer) {
+    document.body.append(
+      el('div', { class: 'overlay', id: 'overlay', onclick: closeDrawer }),
+      (drawer = el('aside', { class: 'drawer', id: 'drawer', 'aria-label': 'Giỏ hàng' }))
+    );
+  }
+  const lines = Cart.lines();
+  const subtotal = Cart.subtotal();
+  const remain = CONFIG.freeShipFrom - subtotal;
+
+  const body = lines.length
+    ? lines.map((l) =>
+        el(
+          'div',
+          { class: 'line-item' },
+          el('a', { href: `/product.html?id=${l.id}`, class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.product)),
+          el(
+            'div',
+            { class: 'line-info' },
+            el('b', {}, l.product.name),
+            el('small', {}, `Size: ${l.size}`),
+            el(
+              'div',
+              { class: 'line-row' },
+              qtyControl(l.qty, (q) => Cart.setQty(l.id, l.size, q)),
+              el('b', {}, formatVND(l.product.price * l.qty))
+            ),
+            el('button', { class: 'remove', onclick: () => Cart.setQty(l.id, l.size, 0) }, 'Xóa')
+          )
+        )
+      )
+    : el('div', { class: 'empty' }, el('div', { style: 'font-size:48px' }, '🎒'), 'Giỏ hàng đang trống');
+
+  drawer.replaceChildren(
+    el(
+      'div',
+      { class: 'drawer-head' },
+      el('h3', {}, `Giỏ hàng (${Cart.count()})`),
+      el('button', { class: 'icon-btn', 'aria-label': 'Đóng', onclick: closeDrawer }, '✕')
+    ),
+    el('div', { class: 'drawer-body' }, body),
+    lines.length
+      ? el(
+          'div',
+          { class: 'drawer-foot' },
+          el(
+            'div',
+            { class: 'ship-progress' },
+            remain > 0 ? ['Mua thêm ', el('b', {}, formatVND(remain)), ' để được miễn phí ship'] : '🎉 Đơn của bạn được miễn phí ship!',
+            el('div', { class: 'bar' }, el('i', { style: `width:${Math.min(100, (subtotal / CONFIG.freeShipFrom) * 100)}%` }))
+          ),
+          el('div', { class: 'total-row' }, el('span', {}, 'Tạm tính'), el('span', {}, formatVND(subtotal))),
+          el('a', { href: '/checkout.html', class: 'btn btn-primary btn-block' }, 'Thanh toán')
+        )
+      : ''
+  );
+}
+
+// ---------------- Footer + nút liên hệ ----------------
+function renderFooter() {
+  const mount = document.getElementById('site-footer');
+  if (!mount) return;
+  const phone = CONFIG.hotline;
+  mount.replaceChildren(
+    el(
+      'footer',
+      { class: 'footer' },
+      el(
+        'div',
+        { class: 'container footer-grid' },
+        el(
+          'div',
+          {},
+          el('div', { class: 'logo' }, el('span', { class: 'logo-mark' }, '▲'), CONFIG.shopName),
+          el('p', {}, 'Đồ leo núi, trekking và chạy trail cho những cung đường của bạn. Tư vấn tận tâm từ người đã đi.'),
+          phone ? el('p', {}, '📞 Hotline: ', el('a', { href: `tel:${phone.replace(/\s/g, '')}`, style: 'display:inline' }, phone)) : ''
+        ),
+        el(
+          'div',
+          {},
+          el('h4', {}, 'Danh mục'),
+          CATEGORIES.map((c) => el('a', { href: `/san-pham.html?cat=${c.id}` }, c.name))
+        ),
+        el(
+          'div',
+          {},
+          el('h4', {}, 'Hỗ trợ'),
+          el('a', { href: '/tra-cuu.html' }, 'Tra cứu đơn hàng'),
+          el('a', { href: '/chinh-sach.html#giao-hang' }, 'Giao hàng & thanh toán'),
+          el('a', { href: '/chinh-sach.html#doi-tra' }, 'Đổi trả 30 ngày'),
+          el('a', { href: '/chinh-sach.html#size' }, 'Hướng dẫn chọn size')
+        ),
+        el(
+          'div',
+          {},
+          el('h4', {}, 'Nhận tin ưu đãi'),
+          el('p', {}, 'Lịch chạy, cung trek đẹp và mã giảm giá mỗi tháng.'),
+          el(
+            'form',
+            {
+              class: 'newsletter',
+              onsubmit: (e) => {
+                e.preventDefault();
+                e.target.reset();
+                toast('Cảm ơn bạn đã đăng ký!');
+              },
+            },
+            el('input', { type: 'email', required: true, placeholder: 'Email của bạn' }),
+            el('button', { class: 'btn btn-primary', style: 'padding:10px 16px' }, 'Đăng ký')
+          )
+        )
+      ),
+      el('div', { class: 'container copyright' }, `© ${new Date().getFullYear()} ${CONFIG.shopName}. Mặc bền – Đi xa.`)
+    )
+  );
+
+  // Nút gọi điện / Zalo nổi góc phải
+  if (phone || CONFIG.zalo) {
+    document.body.append(
+      el(
+        'div',
+        { class: 'float-contact' },
+        CONFIG.zalo ? el('a', { class: 'fc-zalo', href: `https://zalo.me/${CONFIG.zalo}`, target: '_blank', rel: 'noopener', 'aria-label': 'Chat Zalo' }, 'Zalo') : '',
+        phone ? el('a', { class: 'fc-phone', href: `tel:${phone.replace(/\s/g, '')}`, 'aria-label': 'Gọi hotline' }, '📞') : ''
+      )
+    );
+  }
+}
+
+// ---------------- Thẻ sản phẩm (dùng ở nhiều trang) ----------------
+function productCard(p) {
+  const off = discountPercent(p);
+  const out = p.stock <= 0;
+  const url = `/product.html?id=${p.id}`;
+  return el(
+    'article',
+    { class: 'card' },
+    el(
+      'a',
+      { href: url, class: 'card-img', style: `background:${p.color}` },
+      productVisual(p),
+      el(
+        'div',
+        { class: 'tags' },
+        out ? el('span', { class: 'tag tag-out' }, 'Hết hàng') : '',
+        off ? el('span', { class: 'tag tag-sale' }, `-${off}%`) : '',
+        p.isNew ? el('span', { class: 'tag' }, 'Mới') : '',
+        p.bestseller ? el('span', { class: 'tag tag-hot' }, 'Bán chạy') : ''
+      )
+    ),
+    out ? '' : el('a', { href: url, class: 'btn btn-dark card-quick' }, 'Chọn size & mua'),
+    el(
+      'div',
+      { class: 'card-body' },
+      el('a', { href: url }, el('h3', { class: 'card-name' }, p.name)),
+      el(
+        'div',
+        { class: 'price' },
+        el('span', { class: 'price-now' }, formatVND(p.price)),
+        off ? el('span', { class: 'price-old' }, formatVND(p.oldPrice)) : ''
+      )
+    )
+  );
+}
+
+// Thông báo nhỏ dưới màn hình
 function toast(msg) {
-  const t = el('div', { class: 'toast' }, msg);
+  const t = el('div', { class: 'toast', role: 'status' }, msg);
   document.body.append(t);
   setTimeout(() => t.remove(), 2500);
 }
@@ -102,6 +399,18 @@ const STATUS_LABEL = {
   da_huy: 'Đã hủy',
 };
 const PAYMENT_LABEL = { chua_thanh_toan: 'Chưa thanh toán', da_thanh_toan: 'Đã thanh toán' };
-const METHOD_LABEL = { cod: 'COD - Trả khi nhận hàng', qr: 'Chuyển khoản QR' };
+const METHOD_LABEL = { cod: 'COD - Trả tiền khi nhận hàng', qr: 'Chuyển khoản QR' };
 
-document.addEventListener('DOMContentLoaded', updateCartBadge);
+// ---------------- Khởi động trang ----------------
+// Mỗi trang gọi: startPage().then(() => { ...code riêng của trang... })
+async function startPage({ needProducts = true } = {}) {
+  try {
+    CONFIG = await api('/api/config');
+    if (needProducts) PRODUCTS = await api('/api/products');
+  } catch (e) {
+    console.error(e);
+  }
+  renderHeader();
+  renderFooter();
+  renderDrawer();
+}

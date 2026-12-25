@@ -2,103 +2,157 @@
   {
     "id": "giay-trail-grip",
     "name": "Giày chạy trail Grip X2",
-    "category": "chay-trail",
+    "category": "giay",
+    "activities": ["chay-trail"],
     "price": 1890000,
     "oldPrice": 2290000,
+    "isNew": true,
+    "bestseller": true,
     "emoji": "👟",
-    "color": "#e8f0e3",
-    "sizes": [
-      "39",
-      "40",
-      "41",
-      "42",
-      "43",
-      "44"
-    ],
+    "color": "#e6efe2",
+    "sizes": ["39", "40", "41", "42", "43", "44"],
     "stock": 25,
     "description": "Đế gai sâu 5mm bám tốt trên đá ướt và đường đất. Mũi giày chống va đập, upper lưới thoáng khí, nhanh khô khi lội suối."
   },
   {
+    "id": "giay-trekking-cao-co",
+    "name": "Giày trekking cổ cao chống nước",
+    "category": "giay",
+    "activities": ["leo-nui"],
+    "price": 2190000,
+    "isNew": true,
+    "emoji": "🥾",
+    "color": "#efe8de",
+    "sizes": ["39", "40", "41", "42", "43", "44"],
+    "stock": 14,
+    "description": "Màng chống nước, cổ cao giữ cổ chân khi mang balo nặng, đế Vibram-style bám đá. Hợp các cung trekking dài ngày."
+  },
+  {
     "id": "vest-nuoc-12l",
     "name": "Vest nước chạy trail 12L",
-    "category": "chay-trail",
+    "category": "balo",
+    "activities": ["chay-trail"],
     "price": 1250000,
+    "bestseller": true,
     "emoji": "🎽",
-    "color": "#e3ecf3",
-    "sizes": [
-      "S/M",
-      "L/XL"
-    ],
+    "color": "#e2ebf2",
+    "sizes": ["S/M", "L/XL"],
     "stock": 18,
     "description": "Dung tích 12L, kèm 2 bình mềm 500ml. Nhiều túi trước ngực để gel và điện thoại, ôm sát không xóc khi chạy đổ dốc."
   },
   {
-    "id": "gay-trekking-carbon",
-    "name": "Gậy trekking carbon gấp 3 khúc (cặp)",
-    "category": "leo-nui",
-    "price": 990000,
-    "emoji": "🥢",
-    "color": "#f3ece3",
-    "sizes": [
-      "110-130cm"
-    ],
-    "stock": 30,
-    "description": "Thân carbon nhẹ 210g/chiếc, khóa bật nhanh, tay cầm EVA chống trượt. Gấp gọn 38cm, nhét vừa vest chạy."
-  },
-  {
     "id": "balo-leo-nui-40l",
     "name": "Balo leo núi 40L chống nước",
-    "category": "leo-nui",
+    "category": "balo",
+    "activities": ["leo-nui"],
     "price": 1490000,
     "oldPrice": 1690000,
+    "bestseller": true,
     "emoji": "🎒",
-    "color": "#efe3e3",
-    "sizes": [
-      "40L"
-    ],
+    "color": "#f0e2e0",
+    "sizes": ["40L"],
     "stock": 12,
     "description": "Khung lưng thoáng khí, đai hông trợ lực, kèm áo trùm mưa. Phù hợp trekking 2–3 ngày như Tà Xùa, Lảo Thẩn, Fansipan."
   },
   {
     "id": "ao-gio-3-lop",
     "name": "Áo khoác gió 3 lớp chống nước",
-    "category": "leo-nui",
+    "category": "ao",
+    "activities": ["leo-nui"],
     "price": 1650000,
+    "isNew": true,
     "emoji": "🧥",
-    "color": "#e3eef0",
-    "sizes": [
-      "S",
-      "M",
-      "L",
-      "XL"
-    ],
+    "color": "#e0ecee",
+    "sizes": ["S", "M", "L", "XL"],
     "stock": 20,
     "description": "Chống nước 10.000mm, thoát hơi tốt, mũ trùm điều chỉnh được. Gấp nhỏ gọn bằng chai nước."
+  },
+  {
+    "id": "ao-chay-thoang-khi",
+    "name": "Áo chạy trail siêu nhẹ thoáng khí",
+    "category": "ao",
+    "activities": ["chay-trail"],
+    "price": 390000,
+    "oldPrice": 450000,
+    "bestseller": true,
+    "emoji": "👕",
+    "color": "#f2efe0",
+    "sizes": ["S", "M", "L", "XL"],
+    "stock": 45,
+    "description": "Vải lưới 95g/m², khô nhanh gấp đôi cotton, đường may phẳng chống cọ xát khi chạy đường dài."
+  },
+  {
+    "id": "quan-trekking-2in1",
+    "name": "Quần trekking tháo ống 2 trong 1",
+    "category": "quan",
+    "activities": ["leo-nui"],
+    "price": 690000,
+    "emoji": "👖",
+    "color": "#e8e4dc",
+    "sizes": ["S", "M", "L", "XL"],
+    "stock": 22,
+    "description": "Tháo ống thành quần short trong 5 giây, vải co giãn 4 chiều, kháng nước nhẹ, nhiều túi khóa kéo."
+  },
+  {
+    "id": "quan-short-trail",
+    "name": "Quần short chạy trail có lót",
+    "category": "quan",
+    "activities": ["chay-trail"],
+    "price": 420000,
+    "isNew": true,
+    "emoji": "🩳",
+    "color": "#e3e8f0",
+    "sizes": ["S", "M", "L", "XL"],
+    "stock": 30,
+    "description": "Quần lót trong chống hăm, túi sau đựng điện thoại không xóc, cạp chun có dây rút."
+  },
+  {
+    "id": "gay-trekking-carbon",
+    "name": "Gậy trekking carbon gấp 3 khúc (cặp)",
+    "category": "phu-kien",
+    "activities": ["leo-nui", "chay-trail"],
+    "price": 990000,
+    "emoji": "🥢",
+    "color": "#f2ebe2",
+    "sizes": ["110-130cm"],
+    "stock": 30,
+    "description": "Thân carbon nhẹ 210g/chiếc, khóa bật nhanh, tay cầm EVA chống trượt. Gấp gọn 38cm, nhét vừa vest chạy."
   },
   {
     "id": "den-pin-doi-dau",
     "name": "Đèn pin đội đầu 450 lumen",
     "category": "phu-kien",
+    "activities": ["leo-nui", "chay-trail"],
     "price": 450000,
+    "bestseller": true,
     "emoji": "🔦",
-    "color": "#f3f0e3",
-    "sizes": [
-      "Freesize"
-    ],
+    "color": "#f2efe2",
+    "sizes": ["Freesize"],
     "stock": 40,
     "description": "Sạc USB-C, 4 chế độ sáng, chống nước IPX6. Pin đủ cho cả đêm chạy ultra hoặc leo núi săn mây lúc rạng sáng."
+  },
+  {
+    "id": "mu-luoi-trai-chay",
+    "name": "Mũ lưỡi trai chạy bộ vành ngắn",
+    "category": "phu-kien",
+    "activities": ["chay-trail"],
+    "price": 250000,
+    "isNew": true,
+    "emoji": "🧢",
+    "color": "#ece2ee",
+    "sizes": ["Freesize"],
+    "stock": 35,
+    "description": "Vải mỏng nhẹ thoát mồ hôi, gấp gọn bỏ túi, khóa sau điều chỉnh vòng đầu."
   },
   {
     "id": "tat-chay-trail",
     "name": "Tất chạy trail cổ trung (2 đôi)",
     "category": "phu-kien",
+    "activities": ["chay-trail", "leo-nui"],
     "price": 190000,
     "emoji": "🧦",
-    "color": "#ece3f0",
-    "sizes": [
-      "S (35-39)",
-      "L (40-45)"
-    ],
+    "color": "#eae2ef",
+    "sizes": ["S (35-39)", "L (40-45)"],
     "stock": 60,
     "description": "Sợi Merino pha, chống phồng rộp, khử mùi. Cổ trung chặn sỏi đá lọt vào giày."
   },
@@ -106,12 +160,11 @@
     "id": "binh-mem-500",
     "name": "Bình nước mềm 500ml",
     "category": "phu-kien",
+    "activities": ["chay-trail"],
     "price": 220000,
     "emoji": "💧",
-    "color": "#e3f0ec",
-    "sizes": [
-      "500ml"
-    ],
+    "color": "#e2efea",
+    "sizes": ["500ml"],
     "stock": 0,
     "description": "Gấp gọn khi uống hết, van cắn chống rò rỉ, không mùi nhựa. Vừa túi trước của hầu hết vest chạy."
   }

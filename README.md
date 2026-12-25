@@ -1,1 +1,67 @@
-# shopee-server
+# Web bán đồ outdoor (leo núi, chạy trail)
+
+Website bán hàng riêng: danh mục sản phẩm, giỏ hàng, đặt hàng **COD** và **chuyển khoản QR xác nhận tự động** (VietQR + SePay), trang quản lý đơn.
+
+Bảng màu: **đen – vàng – cam – xanh dương** (đổi trong `public/css/style.css`, phần `:root`).
+
+## Chạy trên máy của bạn
+
+1. Cài **Node.js** bản LTS tại nodejs.org.
+2. Tải code về, mở thư mục bằng VS Code, mở Terminal rồi gõ:
+   ```
+   npm install
+   ```
+3. Copy file `.env.example` thành `.env` rồi điền thông tin của bạn (tên shop, hotline, mật khẩu quản lý, tài khoản ngân hàng).
+4. Chạy web:
+   ```
+   npm start
+   ```
+5. Mở trình duyệt: http://localhost:3000
+
+## Các trang
+
+| Trang | Địa chỉ |
+|---|---|
+| Trang chủ | `/` |
+| Danh sách sản phẩm (lọc, tìm kiếm) | `/san-pham.html` |
+| Chi tiết sản phẩm | `/product.html?id=...` |
+| Thanh toán | `/checkout.html` |
+| Đơn hàng + mã QR | `/order.html?code=...` |
+| Tra cứu đơn | `/tra-cuu.html` |
+| Chính sách | `/chinh-sach.html` |
+| **Quản lý đơn (chủ shop)** | `/admin.html` |
+
+## Thêm / sửa sản phẩm
+
+Sửa file `data/products.json`. Mỗi sản phẩm gồm:
+
+- `id`: mã không dấu, không trùng (dùng trong đường link)
+- `category`: `ao`, `quan`, `giay`, `balo`, `phu-kien`
+- `activities`: `leo-nui`, `chay-trail`
+- `price`, `oldPrice` (giá gốc, nếu đang giảm giá), `stock` (tồn kho)
+- `sizes`: danh sách size
+- `isNew`, `bestseller`: hiện ở mục "Hàng mới về" / "Bán chạy nhất"
+- `image`: đường dẫn ảnh thật, ví dụ `/images/giay-grip.jpg` (đặt ảnh vào `public/images/`). Không có ảnh thì web dùng `emoji`.
+
+## Thanh toán QR tự động hoạt động thế nào?
+
+1. Khách chọn "Chuyển khoản QR" → web tạo mã VietQR có sẵn **số tiền** và **nội dung = mã đơn** (ví dụ `DH7K2M9QXA`).
+2. Khách quét bằng app ngân hàng và chuyển tiền.
+3. **SePay** thấy tiền vào tài khoản → gửi thông báo tới `/api/webhooks/sepay`.
+4. Server tìm mã đơn trong nội dung, đủ tiền thì đánh dấu **Đã thanh toán**. Trang của khách tự chuyển sang "Thanh toán thành công".
+
+Cài SePay:
+1. Đăng ký tại sepay.vn, liên kết tài khoản ngân hàng nhận tiền.
+2. Tạo Webhook: URL `https://ten-mien-cua-ban/api/webhooks/sepay`, chứng thực kiểu **API Key**.
+3. Dán cùng chuỗi API Key đó vào `SEPAY_API_KEY` trong file `.env`.
+
+> Webhook chỉ hoạt động khi web đã lên mạng (có tên miền). Khi chạy trên máy, thử bằng lệnh giả lập:
+> ```
+> npm run gia-lap-thanh-toan DHxxxxxxxx
+> ```
+
+## Đưa web lên mạng
+
+Có thể dùng Render.com hoặc Railway.app: kết nối repo GitHub, lệnh chạy `npm start`, rồi khai báo các biến trong `.env` ở phần Environment của dịch vụ.
+
+Lưu ý: đơn hàng lưu trong file `data/orders.json`. Một số dịch vụ miễn phí sẽ xóa file khi khởi động lại, nên khi bán thật hãy dùng gói có ổ đĩa lưu trữ (persistent disk) hoặc nâng cấp lên cơ sở dữ liệu.

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Quản lý đơn hàng</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body style="background:var(--sand)">
+  <header class="header">
+    <div class="container header-inner">
+      <a href="/" class="logo"><span class="logo-mark">▲</span> Quản lý đơn hàng</a>
+      <div style="flex:1"></div>
+      <button class="btn btn-outline" id="logout" hidden style="padding:8px 16px">Đăng xuất</button>
+    </div>
+  </header>
+
+  <main class="container" style="padding:28px 20px 64px" id="main"></main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    // Mật khẩu chỉ lưu tạm trong tab này, đóng tab là phải nhập lại
+    const KEY = 'admin-pass';
+    const main = document.getElementById('main');
+    const logoutBtn = document.getElementById('logout');
+    let filter = 'all';
+    let refreshTimer;
+
+    const adminApi = (url, opts = {}) =>
+      api(url, { ...opts, headers: { 'x-admin-password': sessionStorage.getItem(KEY) || '' } });
+
+    function showLogin(msg) {
+      logoutBtn.hidden = true;
+      clearInterval(refreshTimer);
+      main.replaceChildren(
+        el('form', {
+          class: 'panel', style: 'max-width:400px;margin:40px auto',
+          onsubmit: (e) => { e.preventDefault(); sessionStorage.setItem(KEY, e.target.pass.value); load(); },
+        },
+          el('h2', {}, 'Đăng nhập quản lý'),
+          msg ? el('div', { class: 'error' }, msg) : '',
+          el('div', { class: 'field' }, el('label', { for: 'pass' }, 'Mật khẩu'), el('input', { id: 'pass', name: 'pass', type: 'password', required: true, autofocus: true })),
+          el('button', { class: 'btn btn-primary btn-block' }, 'Vào trang quản lý')
+        )
+      );
+    }
+
+    async function update(code, changes) {
+      try {
+        await adminApi(`/api/admin/orders/${code}`, { method: 'PATCH', body: JSON.stringify(changes) });
+        toast('Đã cập nhật ' + code);
+        load();
+      } catch (e) { toast(e.message); }
+    }
+
+    function selectFor(code, value, options, field) {
+      return el('select', { onchange: (e) => update(code, { [field]: e.target.value }) },
+        ...Object.entries(options).map(([v, label]) => el('option', { value: v, selected: v === value }, label)));
+    }
+
+    function render(orders) {
+      logoutBtn.hidden = false;
+      const today = new Date().toDateString();
+      const active = orders.filter((o) => o.status !== 'da_huy');
+      const revenue = active.filter((o) => o.paymentStatus === 'da_thanh_toan').reduce((s, o) => s + o.total, 0);
+
+      const filters = {
+        all: 'Tất cả',
+        moi: 'Đơn mới',
+        cho_ck: 'Chờ chuyển khoản',
+        dang_chuan_bi: 'Cần đóng gói',
+        dang_giao: 'Đang giao',
+        hoan_thanh: 'Hoàn thành',
+        da_huy: 'Đã hủy',
+      };
+      const shown = orders.filter((o) =>
+        filter === 'all' ? true
+          : filter === 'cho_ck' ? o.paymentMethod === 'qr' && o.paymentStatus !== 'da_thanh_toan' && o.status !== 'da_huy'
+          : o.status === filter
+      );
+
+      main.replaceChildren(
+        el('div', { class: 'stats' },
+          el('div', { class: 'stat' }, el('small', {}, 'Đơn hôm nay'), el('b', {}, orders.filter((o) => new Date(o.createdAt).toDateString() === today).length)),
+          el('div', { class: 'stat' }, el('small', {}, 'Đơn mới cần xử lý'), el('b', {}, orders.filter((o) => o.status === 'moi').length)),
+          el('div', { class: 'stat' }, el('small', {}, 'Cần đóng gói'), el('b', {}, orders.filter((o) => o.status === 'dang_chuan_bi').length)),
+          el('div', { class: 'stat' }, el('small', {}, 'Đã thu'), el('b', {}, formatVND(revenue)))
+        ),
+        el('div', { class: 'chips', style: 'margin-bottom:16px' },
+          ...Object.entries(filters).map(([k, label]) =>
+            el('button', { class: 'chip' + (filter === k ? ' active' : ''), onclick: () => { filter = k; render(orders); } }, label))
+        ),
+        el('div', { class: 'admin-scroll panel', style: 'padding:0;overflow:hidden' },
+          shown.length
+            ? el('table', { class: 'admin-table' },
+                el('thead', {}, el('tr', {}, ...['Mã đơn', 'Khách hàng', 'Sản phẩm', 'Tổng tiền', 'Thanh toán', 'Trạng thái'].map((h) => el('th', {}, h)))),
+                el('tbody', {}, ...shown.map((o) =>
+                  el('tr', {},
+                    el('td', {}, el('a', { href: `/order.html?code=${o.code}`, target: '_blank', style: 'color:var(--blue);font-weight:700' }, o.code),
+                      el('div', { style: 'color:var(--muted);font-size:12px' }, new Date(o.createdAt).toLocaleString('vi-VN'))),
+                    el('td', {}, el('b', {}, o.customer.name), el('div', {}, el('a', { href: `tel:${o.customer.phone}` }, o.customer.phone)),
+                      el('div', { style: 'color:var(--muted);font-size:13px;max-width:220px' }, o.customer.address),
+                      o.customer.note ? el('div', { style: 'font-size:12px;color:var(--orange-dark)' }, '📝 ' + o.customer.note) : ''),
+                    el('td', {}, ...o.items.map((i) => el('div', {}, `${i.name} (${i.size}) × ${i.qty}`))),
+                    el('td', {}, el('b', {}, formatVND(o.total))),
+                    el('td', {},
+                      el('div', { style: 'font-size:12px;margin-bottom:4px' }, o.paymentMethod === 'cod' ? '💵 COD' : '📱 QR'),
+                      selectFor(o.code, o.paymentStatus, PAYMENT_LABEL, 'paymentStatus'),
+                      o.transactions?.length ? el('div', { style: 'font-size:12px;color:var(--muted);margin-top:4px' },
+                        `Đã nhận ${formatVND(o.transactions.reduce((s, t) => s + t.amount, 0))}`) : ''),
+                    el('td', {}, selectFor(o.code, o.status, STATUS_LABEL, 'status'))
+                  )
+                ))
+              )
+            : el('div', { class: 'empty' }, 'Chưa có đơn nào ở mục này.')
+        )
+      );
+    }
+
+    async function load() {
+      if (!sessionStorage.getItem(KEY)) return showLogin();
+      try {
+        render(await adminApi('/api/admin/orders'));
+        // Tự làm mới mỗi 20 giây để thấy đơn mới / đơn vừa chuyển khoản
+        clearInterval(refreshTimer);
+        refreshTimer = setInterval(async () => {
+          if (document.activeElement?.tagName === 'SELECT') return; // đang chọn thì không làm mới
+          try { render(await adminApi('/api/admin/orders')); } catch {}
+        }, 20000);
+      } catch (e) {
+        sessionStorage.removeItem(KEY);
+        showLogin(e.message);
+      }
+    }
+
+    logoutBtn.onclick = () => { sessionStorage.removeItem(KEY); showLogin(); };
+    load();
+  </script>
+</body>
+</html>
