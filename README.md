@@ -1,4 +1,4 @@
-# Web bán đồ outdoor (leo núi, chạy trail)
+# Web bán phụ kiện chạy bộ, trail, trekking
 
 Website bán hàng riêng: danh mục sản phẩm, giỏ hàng, đặt hàng **COD** và **chuyển khoản QR xác nhận tự động** (VietQR + SePay), trang quản lý đơn.
 
@@ -39,8 +39,8 @@ npm run tao-ban-html
 | Thanh toán | `/checkout.html` |
 | Đơn hàng + mã QR | `/order.html?code=...` |
 | Tra cứu đơn | `/tra-cuu.html` |
-| Chính sách | `/chinh-sach.html` |
-| **Quản lý đơn (chủ shop)** | `/admin.html` |
+| Trang thông tin (size, chính sách…) | `/trang.html?p=...` |
+| **Quản lý (đơn, sản phẩm, cài đặt web)** | `/admin.html` |
 
 ## Thêm / sửa sản phẩm
 
@@ -57,6 +57,25 @@ Vào **`/admin.html`** → đăng nhập → tab **🏷️ Sản phẩm**:
 
 Sản phẩm lưu ở `DATA_DIR/products.json`, ảnh ở `DATA_DIR/uploads/` (trên Railway là ổ đĩa `/data`).
 File `data/products.json` trong code chỉ là dữ liệu mẫu cho lần chạy đầu tiên.
+
+## Tự sửa logo, chữ và các trang thông tin
+
+Vào **`/admin.html`** → tab **⚙️ Cài đặt web**. Sửa xong bấm **Lưu thay đổi** (thanh dưới cùng).
+
+- **Thương hiệu**: tên shop, logo (PNG nền trong suốt), khẩu hiệu, dòng chữ trên cùng, chữ trong ô tìm kiếm.
+- **Liên hệ & mạng xã hội**: hotline, Zalo, email, địa chỉ, Facebook / Instagram / TikTok.
+- **Banner trang chủ**: ảnh nền, tiêu đề (chữ giữa hai dấu `*` được tô vàng), 2 nút bấm.
+- **Chữ trên trang chủ** và các ô cam kết.
+- **Dòng sản phẩm** (Chạy bộ, Trail, Trekking…) và **Danh mục** (Mũ, Tất…): thêm, đổi tên, đổi ảnh, đổi thứ tự.
+  Không xóa được mục còn sản phẩm.
+- **Trang thông tin**: hướng dẫn chọn size, giao hàng, đổi trả, bảo mật… hoặc thêm trang mới.
+  Có nút chèn tiêu đề, chữ đậm, danh sách, **bảng size**, ảnh, link; bên phải xem trước ngay.
+  Viết `{mien_phi_ship}`, `{phi_ship}`, `{hotline}` để web tự điền số thật.
+- **Phí vận chuyển**: phí ship và mức miễn phí ship (thay cho biến `SHIPPING_FEE`, `FREE_SHIP_FROM` trên Railway).
+- **Chân trang**.
+
+Cài đặt lưu ở `DATA_DIR/site.json`. Chưa lưu lần nào thì web dùng nội dung mẫu trong `data/site.json`
+và tên shop / hotline / phí ship từ biến trên Railway.
 
 ## Thanh toán QR tự động hoạt động thế nào?
 

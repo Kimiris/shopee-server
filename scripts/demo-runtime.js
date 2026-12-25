@@ -27,7 +27,7 @@
 const DEMO_PASS = 'admin';
 const DEMO_BANK = { bankId: 'MB', accountNo: '0123456789', accountName: 'NGUYEN VAN A' };
 const DEMO_CONFIG = {
-  shopName: 'Trail & Peak',
+  shopName: 'Trail & Peak', // tên tạm, sửa trong Cài đặt web
   shippingFee: 30000,
   freeShipFrom: 1000000,
   qrEnabled: true,
@@ -35,6 +35,24 @@ const DEMO_CONFIG = {
   zalo: '0900000000',
 };
 const DEMO_PRODUCTS_KEY = 'demo-san-pham';
+const DEMO_SITE_KEY = 'demo-cai-dat-web';
+
+// Cài đặt web: mặc định (data/site.json) + phần đã sửa trong trang quản lý (lưu trên trình duyệt)
+function demoSite(products = demoProducts()) {
+  const site = mergeSite(DEMO_SITE, demoLoad(DEMO_SITE_KEY, {}));
+  site.brand.name = site.brand.name || DEMO_CONFIG.shopName;
+  site.contact.hotline = site.contact.hotline || DEMO_CONFIG.hotline;
+  site.contact.zalo = site.contact.zalo || DEMO_CONFIG.zalo;
+  if (site.shipping.fee == null) site.shipping.fee = DEMO_CONFIG.shippingFee;
+  if (site.shipping.freeFrom == null) site.shipping.freeFrom = DEMO_CONFIG.freeShipFrom;
+  return addMissingTaxonomy(site, products);
+}
+function demoConfig(site = demoSite()) {
+  return {
+    shopName: site.brand.name, shippingFee: site.shipping.fee, freeShipFrom: site.shipping.freeFrom,
+    qrEnabled: true, hotline: site.contact.hotline, zalo: site.contact.zalo, site,
+  };
+}
 const DEMO_ORDERS_KEY = 'demo-don-hang';
 
 const demoLoad = (k, fb) => {
@@ -81,7 +99,7 @@ api = async function (url, options = {}) {
   const fail = (msg) => { throw new Error(msg); };
   let m;
 
-  if (url === '/api/config') return { ...DEMO_CONFIG };
+  if (url === '/api/config') return demoConfig();
   if (url === '/api/products') return demoProducts();
 
   if (url === '/api/orders' && method === 'POST') {
@@ -110,7 +128,8 @@ api = async function (url, options = {}) {
       if (bad) fail(bad);
     }
     const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-    const shippingFee = subtotal >= DEMO_CONFIG.freeShipFrom ? 0 : DEMO_CONFIG.shippingFee;
+    const ship = demoSite(products).shipping;
+    const shippingFee = subtotal >= ship.freeFrom ? 0 : ship.fee;
     const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     const code = 'DH' + Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
     const orders = demoLoad(DEMO_ORDERS_KEY, []);
@@ -190,6 +209,16 @@ api = async function (url, options = {}) {
         demoSaveProducts(products);
         return { ok: true };
       }
+    }
+    // ---- Cài đặt web (bản xem thử) ----
+    if (url === '/api/admin/site' && method === 'GET') return demoSite(products);
+    if (url === '/api/admin/site' && method === 'PUT') {
+      const site = cleanSite(body, {
+        products, before: demoSite(products), err: fail,
+        isImage: (x) => /^data:image\/(jpeg|png|webp);base64,/.test(x),
+      });
+      try { demoSave(DEMO_SITE_KEY, site); } catch { fail('Bộ nhớ trình duyệt đầy (ảnh quá lớn). Bản thật trên server không bị giới hạn này.'); }
+      return demoConfig(demoSite(products));
     }
     // Bản xem thử: giữ ảnh ngay trong trình duyệt (thu nhỏ hơn để đỡ tốn chỗ)
     if (url === '/api/admin/upload' && method === 'POST') return { url: body.dataUrl };

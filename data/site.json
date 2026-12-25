@@ -1,0 +1,102 @@
+{
+  "brand": {
+    "name": "",
+    "logo": "",
+    "showName": true,
+    "slogan": "Chạy xa hơn, đi bền hơn."
+  },
+  "contact": {
+    "hotline": "",
+    "zalo": "",
+    "email": "",
+    "address": "",
+    "facebook": "",
+    "instagram": "",
+    "tiktok": ""
+  },
+  "shipping": {
+    "fee": null,
+    "freeFrom": null
+  },
+  "topbar": "Miễn phí ship đơn từ {mien_phi_ship} · COD toàn quốc · Thanh toán QR xác nhận tự động",
+  "searchPlaceholder": "Tìm mũ, tất, vest nước…",
+  "hero": {
+    "badge": "🏃 Phụ kiện chạy bộ · trail · trekking",
+    "title": "Phụ kiện nhỏ cho *những cung đường dài*",
+    "subtitle": "Mũ thoáng khí, tất chống phồng rộp, vest nước và đèn chạy đêm – được chọn bởi người chạy thật. Đổi size miễn phí 30 ngày.",
+    "image": "",
+    "buttons": [
+      { "label": "Đồ chạy trail", "link": "/san-pham.html?act=chay-trail" },
+      { "label": "Đồ trekking", "link": "/san-pham.html?act=trekking" }
+    ]
+  },
+  "home": {
+    "linesTitle": "Chọn theo bộ môn",
+    "linesSub": "Mỗi bộ môn một nhu cầu – chúng mình đã chọn sẵn cho bạn",
+    "catsTitle": "Mua theo danh mục",
+    "catsSub": "Tìm nhanh món bạn cần",
+    "newTitle": "Hàng mới về",
+    "newSub": "Vừa cập bến, sẵn sàng cho mùa giải mới",
+    "bestTitle": "Bán chạy nhất",
+    "bestSub": "Được dân chạy bộ và trekker chọn nhiều nhất",
+    "setTitle": "Gợi ý theo bộ môn",
+    "setSub": "Chọn bộ môn, chúng mình gợi ý đủ món"
+  },
+  "perks": [
+    { "icon": "🚚", "title": "Miễn phí vận chuyển", "text": "Cho đơn từ {mien_phi_ship}" },
+    { "icon": "💵", "title": "COD & QR tự động", "text": "Trả khi nhận hoặc quét mã, xác nhận ngay" },
+    { "icon": "🔁", "title": "Đổi size 30 ngày", "text": "Miễn phí nếu sản phẩm chưa sử dụng" },
+    { "icon": "🧭", "title": "Tư vấn từ người chạy thật", "text": "Chọn đồ đúng cung, đúng thời tiết" }
+  ],
+  "lines": [
+    { "id": "chay-bo", "name": "Chạy bộ", "emoji": "🏃", "desc": "Mũ lưới, tất cổ thấp, đai chạy cho đường nhựa", "image": "" },
+    { "id": "chay-trail", "name": "Trail", "emoji": "⛰️", "desc": "Tất cổ cao, vest nước, đèn đội đầu cho đường núi", "image": "" },
+    { "id": "trekking", "name": "Trekking", "emoji": "🥾", "desc": "Nón tai bèo, tất merino, gậy cho những chuyến đi dài", "image": "" }
+  ],
+  "categories": [
+    { "id": "mu", "name": "Mũ & Nón", "emoji": "🧢", "desc": "Lưỡi trai, nón tai bèo", "image": "" },
+    { "id": "tat", "name": "Tất", "emoji": "🧦", "desc": "Cổ thấp, cổ cao, merino", "image": "" },
+    { "id": "khan-bang-do", "name": "Khăn & Băng đô", "emoji": "🧣", "desc": "Khăn ống, băng đô thấm mồ hôi", "image": "" },
+    { "id": "vest-binh-nuoc", "name": "Vest & Bình nước", "emoji": "💧", "desc": "Vest nước, bình mềm", "image": "" },
+    { "id": "phu-kien-khac", "name": "Phụ kiện khác", "emoji": "🔦", "desc": "Đèn, gậy, đai chạy", "image": "" }
+  ],
+  "footer": {
+    "about": "Phụ kiện chạy bộ, trail và trekking cho những cung đường của bạn. Tư vấn tận tâm từ người đã chạy.",
+    "newsletterTitle": "Nhận tin ưu đãi",
+    "newsletterText": "Lịch chạy, cung trek đẹp và mã giảm giá mỗi tháng.",
+    "copyright": "Chạy xa hơn, đi bền hơn."
+  },
+  "sizeGuidePage": "huong-dan-chon-size",
+  "pages": [
+    {
+      "slug": "huong-dan-chon-size",
+      "title": "Hướng dẫn chọn size",
+      "footer": true,
+      "content": "Chọn đúng size giúp bạn chạy thoải mái và tránh phồng rộp. Nếu đang phân vân giữa 2 size, nhắn Zalo để shop tư vấn nhé.\n\n## 🧦 Tất\n\n| Size | Cỡ giày | Chiều dài bàn chân |\n|---|---|---|\n| S | 35 – 38 | 22 – 24 cm |\n| M | 39 – 42 | 24,5 – 26,5 cm |\n| L | 43 – 45 | 27 – 28,5 cm |\n\n**Mẹo:** tất chạy trail nên ôm vừa, không nhăn ở gót để tránh phồng rộp khi xuống dốc.\n\n## 🧢 Mũ & nón\n\n| Size | Vòng đầu |\n|---|---|\n| Freesize | 54 – 60 cm (có khóa chỉnh phía sau) |\n\nCách đo: quấn thước dây quanh đầu, ngang trán và cao hơn tai khoảng 1 cm.\n\n## 💧 Vest nước\n\n| Size | Vòng ngực |\n|---|---|\n| S/M | 76 – 96 cm |\n| L/XL | 96 – 116 cm |\n\n> Số đo có thể chênh 1–2 cm tùy mẫu. Xem thêm ghi chú trong phần mô tả từng sản phẩm."
+    },
+    {
+      "slug": "giao-hang-thanh-toan",
+      "title": "Giao hàng & thanh toán",
+      "footer": true,
+      "content": "## 🚚 Giao hàng\n\n- Giao toàn quốc trong 2–4 ngày làm việc. Nội thành giao nhanh trong ngày.\n- Miễn phí vận chuyển cho đơn từ {mien_phi_ship}. Đơn dưới mức này phí ship là {phi_ship}.\n- Được kiểm tra hàng trước khi thanh toán.\n\n## 💳 Thanh toán\n\n- **COD:** trả tiền mặt cho nhân viên giao hàng khi nhận.\n- **Chuyển khoản QR:** quét mã ở bước cuối khi đặt hàng, giữ nguyên nội dung chuyển khoản là mã đơn. Hệ thống tự xác nhận trong vài giây."
+    },
+    {
+      "slug": "doi-tra",
+      "title": "Đổi trả & bảo hành",
+      "footer": true,
+      "content": "## 🔁 Đổi size, đổi mẫu\n\n- Đổi size, đổi mẫu miễn phí trong **30 ngày** nếu sản phẩm chưa qua sử dụng, còn tem mác.\n- Tất và băng đô vì lý do vệ sinh chỉ đổi khi còn nguyên bao bì.\n\n## 🛠️ Sản phẩm lỗi\n\n- Lỗi do nhà sản xuất: đổi mới hoặc hoàn tiền 100%.\n- Liên hệ hotline {hotline} hoặc Zalo kèm mã đơn hàng và ảnh sản phẩm để được hỗ trợ."
+    },
+    {
+      "slug": "chinh-sach-bao-mat",
+      "title": "Chính sách bảo mật",
+      "footer": true,
+      "content": "## Thông tin chúng tôi thu thập\n\nHọ tên, số điện thoại, địa chỉ giao hàng và ghi chú bạn nhập khi đặt hàng.\n\n## Mục đích sử dụng\n\n- Giao hàng và liên hệ xác nhận đơn.\n- Hỗ trợ đổi trả, bảo hành.\n\n## Cam kết\n\n- Không bán hoặc chia sẻ thông tin của bạn cho bên thứ ba, trừ đơn vị vận chuyển để giao hàng.\n- Bạn có thể yêu cầu xóa thông tin bằng cách liên hệ hotline hoặc Zalo của shop."
+    },
+    {
+      "slug": "gioi-thieu",
+      "title": "Về chúng tôi",
+      "footer": false,
+      "content": "Chúng mình là những người mê chạy bộ và trekking. Shop chỉ bán những món phụ kiện chính mình đã dùng thử trên đường chạy và đường núi.\n\n## Vì sao chọn chúng mình\n\n- Tư vấn từ người chạy thật.\n- Đổi size miễn phí 30 ngày.\n- COD toàn quốc, thanh toán QR xác nhận tự động."
+    }
+  ]
+}

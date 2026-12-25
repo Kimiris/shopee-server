@@ -13,7 +13,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-const PAGES = ['index', 'san-pham', 'product', 'checkout', 'order', 'tra-cuu', 'chinh-sach', 'admin'];
+const PAGES = ['index', 'san-pham', 'product', 'checkout', 'order', 'tra-cuu', 'chinh-sach', 'trang', 'admin'];
 
 const views = {};
 for (const name of PAGES) {
@@ -50,11 +50,14 @@ ${read('public/css/style.css')}
 <div id="app"></div>
 <div class="demo-ribbon" title="Bấm để ẩn" onclick="this.remove()">Bản xem thử · QR tự xác nhận sau 10 giây · Mật khẩu quản lý: admin ✕</div>
 <script>
+${read('public/js/site-rules.js')}
 ${read('public/js/variants.js')}
 ${read('public/js/common.js')}
+${read('public/js/admin-site.js')}
 </script>
 <script>
 const DEMO_PRODUCTS = ${safe(products)};
+const DEMO_SITE = ${safe(JSON.parse(read('data/site.json')))};
 const DEMO_VIEWS = ${safe(views)};
 ${read('scripts/demo-runtime.js')}
 </script>

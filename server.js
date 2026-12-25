@@ -8,6 +8,7 @@
 require('dotenv').config(); // Đọc cấu hình từ file .env
 const express = require('express');
 const { checkVariant, checkStock, applyStock, cleanVariants } = require('./public/js/variants.js');
+const { mergeSite, addMissingTaxonomy, siteImages, cleanSite } = require('./public/js/site-rules.js');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -21,6 +22,8 @@ const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+// Cài đặt web (logo, chữ, danh mục, các trang...) do chủ shop sửa trong trang quản lý
+const SITE_FILE = path.join(DATA_DIR, 'site.json');
 
 // Lần đầu chạy với ổ đĩa mới (trống): chép danh sách sản phẩm mẫu sang
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -43,9 +46,12 @@ const SHOP = {
 // Chỉ bật thanh toán QR khi đã điền đủ thông tin ngân hàng
 const QR_ENABLED = Boolean(SHOP.bankId && SHOP.accountNo);
 
-// Đọc dữ liệu JSON gửi lên (giới hạn 100KB). Riêng đường tải ảnh cho phép lớn hơn, xử lý ở dưới.
+// Đọc dữ liệu JSON gửi lên (giới hạn 100KB). Riêng đường tải ảnh và lưu cài đặt web
+// (cần đăng nhập) cho phép lớn hơn, xử lý ở dưới.
 const UPLOAD_PATH = '/api/admin/upload';
-app.use((req, res, next) => (req.path === UPLOAD_PATH ? next() : express.json()(req, res, next)));
+const SITE_PATH = '/api/admin/site';
+app.use((req, res, next) =>
+  req.path === UPLOAD_PATH || req.path === SITE_PATH ? next() : express.json()(req, res, next));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Ảnh sản phẩm tải lên được lưu cùng ổ đĩa dữ liệu
@@ -74,6 +80,30 @@ const getProducts = () => readJson(PRODUCTS_FILE, []);
 const getOrders = () => readJson(ORDERS_FILE, []);
 const saveOrders = (orders) => writeJson(ORDERS_FILE, orders);
 const saveProducts = (products) => writeJson(PRODUCTS_FILE, products);
+
+// Cài đặt web = nội dung mặc định (data/site.json trong code) + phần chủ shop đã sửa.
+// Mục nào chưa sửa thì lấy từ .env (tên shop, hotline, Zalo, phí ship).
+const DEFAULT_SITE = readJson(path.join(__dirname, 'data', 'site.json'), {});
+function getSite(products = getProducts()) {
+  const site = mergeSite(DEFAULT_SITE, readJson(SITE_FILE, {}));
+  site.brand.name = site.brand.name || SHOP.name;
+  site.contact.hotline = site.contact.hotline || SHOP.hotline;
+  site.contact.zalo = site.contact.zalo || SHOP.zalo;
+  if (site.shipping.fee == null) site.shipping.fee = SHOP.shippingFee;
+  if (site.shipping.freeFrom == null) site.shipping.freeFrom = SHOP.freeShipFrom;
+  return addMissingTaxonomy(site, products);
+}
+
+// Đổi dòng sản phẩm cũ "leo-nui" thành "trekking" (chỉ làm 1 lần, trước khi có cài đặt web)
+if (!fs.existsSync(SITE_FILE)) {
+  const list = getProducts();
+  if (list.some((p) => (p.activities || []).includes('leo-nui'))) {
+    for (const p of list)
+      if (p.activities) p.activities = [...new Set(p.activities.map((a) => (a === 'leo-nui' ? 'trekking' : a)))];
+    saveProducts(list);
+    console.log('🔁 Đã đổi dòng sản phẩm "leo-nui" thành "trekking"');
+  }
+}
 
 // Mã đơn dạng DH + 8 ký tự, ví dụ DH7K2M9QXA.
 // Khách sẽ ghi mã này vào nội dung chuyển khoản để hệ thống nhận ra đơn.
@@ -137,15 +167,19 @@ function publicOrder(order) {
 // ---------------- API cho khách hàng ----------------
 
 // Thông tin chung của shop
-app.get('/api/config', (req, res) => {
-  res.json({
-    shopName: SHOP.name,
-    shippingFee: SHOP.shippingFee,
-    freeShipFrom: SHOP.freeShipFrom,
+function publicConfig(site = getSite()) {
+  return {
+    shopName: site.brand.name,
+    shippingFee: site.shipping.fee,
+    freeShipFrom: site.shipping.freeFrom,
     qrEnabled: QR_ENABLED,
-    hotline: SHOP.hotline,
-    zalo: SHOP.zalo,
-  });
+    hotline: site.contact.hotline,
+    zalo: site.contact.zalo,
+    site,
+  };
+}
+app.get('/api/config', (req, res) => {
+  res.json(publicConfig());
 });
 
 // Danh sách sản phẩm
@@ -200,7 +234,8 @@ app.post('/api/orders', (req, res) => {
   }
 
   const subtotal = orderItems.reduce((s, i) => s + i.price * i.qty, 0);
-  const shippingFee = subtotal >= SHOP.freeShipFrom ? 0 : SHOP.shippingFee;
+  const { shipping } = getSite(products);
+  const shippingFee = subtotal >= shipping.freeFrom ? 0 : shipping.fee;
 
   const orders = getOrders();
   const order = {
@@ -397,9 +432,12 @@ function cleanProduct(body) {
   return product;
 }
 
+// Ảnh đang được dùng: ảnh sản phẩm + logo, banner, ảnh danh mục, ảnh trong các trang
+const usedImages = (products) => new Set([...products.flatMap(imagesOf), ...siteImages(getSite(products))]);
+
 // Xóa các file ảnh cũ nếu không còn sản phẩm nào dùng
 function removeUnusedImages(images, products) {
-  const used = new Set(products.flatMap(imagesOf));
+  const used = usedImages(products);
   for (const image of images) {
     if (!IMAGE_PATH.test(image) || used.has(image)) continue;
     fs.rm(path.join(UPLOAD_DIR, path.basename(image)), { force: true }, () => {});
@@ -411,7 +449,7 @@ function removeUnusedImages(images, products) {
 function sweepOrphanImages() {
   let files;
   try { files = fs.readdirSync(UPLOAD_DIR); } catch { return; }
-  const used = new Set(getProducts().flatMap(imagesOf).map((x) => path.basename(x)));
+  const used = new Set([...usedImages(getProducts())].map((x) => path.basename(x)));
   const cutoff = Date.now() - 60 * 60 * 1000;
   for (const f of files) {
     if (used.has(f) || !/^[a-f0-9]{16}\.(jpg|png|webp)$/.test(f)) continue;
@@ -488,6 +526,20 @@ const IMAGE_TYPES = {
   png: { ext: 'png', check: (b) => b.subarray(0, 4).toString('hex') === '89504e47' },
   webp: { ext: 'webp', check: (b) => b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' },
 };
+// ---- Cài đặt web ----
+app.get(SITE_PATH, requireAdmin, (req, res) => res.json(getSite()));
+app.put(SITE_PATH, requireAdmin, express.json({ limit: '1mb' }), (req, res) => {
+  try {
+    const products = getProducts();
+    const before = getSite(products);
+    const err = (msg) => { throw Object.assign(new Error(msg), { status: 400 }); };
+    const site = cleanSite(req.body || {}, { products, before, isImage: (x) => IMAGE_PATH.test(x), err });
+    writeJson(SITE_FILE, site);
+    // Ảnh cũ không còn dùng (logo, banner...) sẽ được dọn định kỳ, không xóa ngay để còn đổi ý
+    res.json(publicConfig(getSite(products)));
+  } catch (e) { sendError(res, e); }
+});
+
 app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), (req, res) => {
   const m = String(req.body?.dataUrl || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
   if (!m) return res.status(400).json({ error: 'Chỉ nhận ảnh JPG, PNG hoặc WEBP.' });
