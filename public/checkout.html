@@ -94,6 +94,8 @@
         document.getElementById('total').textContent = formatVND(sub + ship);
       }
       drawSummary();
+      const cartItems = () => Cart.lines().map((l) => trackItem(l.product, l.qty, variantLabel(l)));
+      if (Cart.lines().length) track('checkout', { items: cartItems() });
       // Nếu khách sửa giỏ ở ngăn giỏ hàng trượt, cập nhật lại tóm tắt
       const origSave = Cart.save;
       Cart.save = (items) => { origSave(items); drawSummary(); };
@@ -105,7 +107,8 @@
         btn.disabled = true;
         btn.textContent = 'Đang đặt hàng…';
         try {
-          const { code } = await api('/api/orders', {
+          const bought = cartItems();
+          const { code, total } = await api('/api/orders', {
             method: 'POST',
             body: JSON.stringify({
               customer: {
@@ -121,8 +124,10 @@
           // Lưu mã đơn để khách tra cứu lại
           const mine = JSON.parse(localStorage.getItem('don-cua-toi') || '[]');
           localStorage.setItem('don-cua-toi', JSON.stringify([code, ...mine].slice(0, 20)));
+          track('purchase', { items: bought, value: total, orderCode: code });
           Cart.clear();
-          navigate(`/order.html?code=${code}`);
+          // Đợi một chút để mã theo dõi kịp gửi sự kiện đặt hàng
+          setTimeout(() => navigate(`/order.html?code=${code}`), window.fbq || window.gtag || window.ttq ? 400 : 0);
         } catch (err) {
           errorBox.textContent = err.message;
           errorBox.hidden = false;

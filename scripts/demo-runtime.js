@@ -141,7 +141,7 @@ api = async function (url, options = {}) {
     demoSave(DEMO_ORDERS_KEY, orders);
     for (const i of items) applyStock(products.find((p) => p.id === i.id), i, -1);
     demoSaveProducts(products);
-    return { code };
+    return { code, total: subtotal + shippingFee };
   }
 
   if ((m = url.match(/^\/api\/orders\/([^/]+)$/))) {

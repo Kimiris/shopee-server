@@ -48,6 +48,7 @@
     const out = [];
     if (site.brand && site.brand.logo) out.push(site.brand.logo);
     if (site.hero && site.hero.image) out.push(site.hero.image);
+    if (site.seo && site.seo.image) out.push(site.seo.image);
     for (const x of [...(site.lines || []), ...(site.categories || [])]) if (x.image) out.push(x.image);
     for (const pg of site.pages || []) out.push(...(String(pg.content || '').match(/\/uploads\/[a-f0-9]{16}\.(?:jpg|png|webp)/g) || []));
     return out;
@@ -172,9 +173,35 @@
 
     const sizeGuidePage = pages.some((x) => x.slug === b.sizeGuidePage) ? b.sizeGuidePage : '';
 
+    // SEO: tiêu đề + mô tả khi hiện trên Google, ảnh khi chia sẻ link lên Facebook/Zalo
+    const so = isObj(b.seo) ? b.seo : {};
+    const seo = { title: str(so.title, 70), description: str(so.description, 200), image: img(so.image) };
+
+    // Mã theo dõi quảng cáo. Mã được chèn vào trang nên chỉ nhận đúng định dạng.
+    const tr = isObj(b.tracking) ? b.tracking : {};
+    const code = (v, re, label, fix) => {
+      let s = str(v, 400);
+      if (!s) return '';
+      if (fix) s = fix(s);
+      if (!re.test(s)) err(`${label} chưa đúng. Hãy dán lại đúng mã (xem gợi ý dưới ô).`);
+      return s;
+    };
+    // Người dùng hay dán cả thẻ <meta ... content="MÃ">: tự lấy phần mã
+    const metaContent = (s) => { const m = s.match(/content\s*=\s*["']([^"']+)["']/i); return m ? m[1].trim() : s; };
+    const tracking = {
+      ga4: code(tr.ga4, /^G-[A-Z0-9]{4,15}$/, 'Mã Google Analytics', (s) => s.toUpperCase()),
+      googleAds: code(tr.googleAds, /^AW-\d{6,15}$/, 'Mã Google Ads', (s) => s.toUpperCase().replace(/\/.*$/, '')),
+      googleAdsLabel: code(tr.googleAdsLabel, /^[A-Za-z0-9_-]{4,40}$/, 'Nhãn chuyển đổi Google Ads',
+        (s) => s.replace(/^AW-\d+\//i, '')),
+      metaPixel: code(tr.metaPixel, /^\d{10,20}$/, 'Mã Meta (Facebook) Pixel'),
+      tiktokPixel: code(tr.tiktokPixel, /^[A-Z0-9]{10,30}$/, 'Mã TikTok Pixel', (s) => s.toUpperCase()),
+      googleVerify: code(tr.googleVerify, /^[A-Za-z0-9_-]{10,100}$/, 'Mã xác minh Google Search Console', metaContent),
+      facebookVerify: code(tr.facebookVerify, /^[a-z0-9]{10,60}$/, 'Mã xác minh tên miền Facebook', metaContent),
+    };
+
     return {
       brand, contact, shipping, topbar: str(b.topbar, 200), searchPlaceholder: str(b.searchPlaceholder, 60),
-      hero, home, perks, lines, categories, footer, sizeGuidePage, pages,
+      hero, home, perks, lines, categories, footer, sizeGuidePage, pages, seo, tracking,
     };
   }
 

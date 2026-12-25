@@ -8,6 +8,7 @@
 require('dotenv').config(); // Đọc cấu hình từ file .env
 const express = require('express');
 const { checkVariant, checkStock, applyStock, cleanVariants, colorImages } = require('./public/js/variants.js');
+const seo = require('./seo');
 const { mergeSite, addMissingTaxonomy, siteImages, cleanSite } = require('./public/js/site-rules.js');
 const fs = require('fs');
 const path = require('path');
@@ -52,6 +53,26 @@ const UPLOAD_PATH = '/api/admin/upload';
 const SITE_PATH = '/api/admin/site';
 app.use((req, res, next) =>
   req.path === UPLOAD_PATH || req.path === SITE_PATH ? next() : express.json()(req, res, next));
+
+// SEO: các trang HTML được điền sẵn tiêu đề, mô tả, ảnh chia sẻ và mã theo dõi (xem seo.js)
+app.set('trust proxy', true); // Railway đứng trước web, để biết đúng tên miền + https
+const seoCtx = () => {
+  const products = getProducts();
+  return { products, site: getSite(products), imagesOf };
+};
+app.get(['/', '/*.html'], (req, res, next) => {
+  const file = req.path === '/' ? 'index.html' : req.path.slice(1);
+  try {
+    if (!seo.renderPage(file, req, res, seoCtx())) next();
+  } catch (e) {
+    console.error('Lỗi SEO trang', file, e.message);
+    next(); // có lỗi thì vẫn gửi trang gốc
+  }
+});
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(seo.robotsTxt(req)));
+app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(seo.sitemapXml(req, seoCtx())));
+app.get('/feed.xml', (req, res) => res.type('application/xml').send(seo.feedXml(req, seoCtx())));
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Ảnh sản phẩm tải lên được lưu cùng ổ đĩa dữ liệu
@@ -260,7 +281,7 @@ app.post('/api/orders', (req, res) => {
   saveOrders(orders);
 
   console.log(`🛒 Đơn mới ${order.code} - ${order.total.toLocaleString('vi-VN')}đ - ${paymentMethod}`);
-  res.status(201).json({ code: order.code });
+  res.status(201).json({ code: order.code, total: order.total });
 });
 
 // Khách xem đơn (trang order.html tự hỏi lại mỗi vài giây để biết đã thanh toán chưa)
