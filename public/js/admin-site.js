@@ -26,6 +26,7 @@ const SITE_SECTIONS = [
   ['footer', '⬇️', 'Chân trang'],
   ['blog', '📝', 'Blog'],
   ['seo', '📈', 'SEO & Quảng cáo'],
+  ['notify', '🔔', 'Báo đơn qua Telegram'],
 ];
 
 const cloneSite = (x) => JSON.parse(JSON.stringify(x));
@@ -367,6 +368,7 @@ async function renderSiteSettings(main, deps) {
       ];
     },
     seo: () => seoSection(),
+    notify: () => notifySection(),
     blog: () => {
       S.blog = S.blog || { title: 'Blog', intro: '', showInMenu: true };
       return [
@@ -543,6 +545,71 @@ async function renderSiteSettings(main, deps) {
               pg.slug ? el('small', {}, 'Link: ', el('a', { href: pageUrl(pg.slug), target: '_blank', rel: 'noopener', class: 'link-more' }, pageUrl(pg.slug))) : '')),
           ed,
           el('div', { style: 'margin-top:14px' }, delBtn))),
+    ];
+  }
+
+  // ---------- Báo đơn qua Telegram (không cần bấm "Lưu thay đổi") ----------
+  function notifySection() {
+    const box = el('div', {}, el('div', { class: 'empty' }, 'Đang kiểm tra…'));
+    const msg = el('div', { class: 'tg-msg', hidden: true });
+    const say = (text, ok) => { msg.hidden = false; msg.className = 'tg-msg ' + (ok ? 'ok' : 'err'); msg.textContent = text; };
+    const busy = (btn, label, fn) => async () => {
+      const old = btn.textContent; btn.disabled = true; btn.textContent = label;
+      try { await fn(); } catch (e) { say(e.message, false); }
+      btn.disabled = false; btn.textContent = old;
+    };
+    const step = (n, title, ...body) => el('li', { class: 'tg-step' }, el('span', { class: 'tg-num' }, n), el('div', {}, el('b', {}, title), ...body));
+
+    async function draw() {
+      let st;
+      try { st = await adminApi('/api/admin/telegram'); } catch (e) { box.replaceChildren(el('div', { class: 'error' }, e.message)); return; }
+      const connectBtn = el('button', { type: 'button', class: 'btn btn-primary' }, st.chats.length ? '＋ Kết nối thêm' : 'Kết nối');
+      connectBtn.onclick = busy(connectBtn, 'Đang tìm…', async () => {
+        const r = await adminApi('/api/admin/telegram/connect', { method: 'POST' });
+        await draw();
+        say(r.added.length ? `Đã kết nối: ${r.added.map((c) => c.title).join(', ')}. Kiểm tra Telegram, bot vừa nhắn cho bạn.` : 'Không có cuộc trò chuyện mới. Muốn thêm người/nhóm: nhắn /start cho bot rồi bấm lại.', true);
+      });
+      const testBtn = el('button', { type: 'button', class: 'btn btn-outline' }, '🔔 Gửi tin thử');
+      testBtn.onclick = busy(testBtn, 'Đang gửi…', async () => {
+        const r = await adminApi('/api/admin/telegram/test', { method: 'POST' });
+        say(`Đã gửi tin thử tới ${r.sent} nơi. Mở Telegram xem nhé!`, true);
+      });
+
+      const working = st.tokenSet && !st.error && st.chats.length;
+      box.replaceChildren(
+        el('div', { class: 'tg-status ' + (working ? 'ok' : 'off') },
+          working ? `✅ Đang bật – bot @${st.bot} báo đơn tới ${st.chats.length} nơi`
+            : st.error ? `⚠️ ${st.error}` : st.tokenSet ? `Đã có bot @${st.bot}, còn bước kết nối` : '⏸ Chưa bật'),
+        msg,
+        st.chats.length ? el('div', { class: 'tg-chats' },
+          el('b', {}, 'Đang nhận tin báo đơn:'),
+          ...st.chats.map((c) => el('div', { class: 'tg-chat' }, el('span', {}, '💬 ' + c.title),
+            el('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: async () => {
+              if (!confirm(`Ngừng báo đơn tới "${c.title}"?`)) return;
+              try { await adminApi('/api/admin/telegram/' + encodeURIComponent(c.id), { method: 'DELETE' }); draw(); } catch (e) { say(e.message, false); }
+            } }, 'Ngừng'))),
+          el('div', { class: 'tg-actions' }, testBtn, connectBtn)) : '',
+        el('ol', { class: 'tg-steps' },
+          step(1, 'Tạo bot trên Telegram',
+            el('p', {}, 'Mở Telegram, tìm ', el('b', {}, '@BotFather'), ' → bấm Start → gửi ', el('code', {}, '/newbot'),
+              ' → đặt tên (ví dụ "Đơn hàng shop") và tên đăng nhập kết thúc bằng "bot". BotFather sẽ gửi một ', el('b', {}, 'token'), ' dạng 123456:ABC-xyz…'),
+            st.tokenSet ? el('p', { class: 'tg-done' }, '✓ Đã xong') : ''),
+          step(2, 'Dán token vào Railway (không dán vào đây hay gửi cho ai)',
+            el('p', {}, 'Railway → dịch vụ web → ', el('b', {}, 'Variables'), ' → New Variable: tên ', el('code', {}, 'TELEGRAM_BOT_TOKEN'),
+              ', giá trị là token. Railway tự khởi động lại web sau khoảng 1 phút, rồi tải lại trang này.'),
+            st.tokenSet ? el('p', { class: 'tg-done' }, '✓ Đã xong') : ''),
+          step(3, 'Nhắn cho bot rồi bấm Kết nối',
+            el('p', {}, 'Mở bot vừa tạo trên Telegram (BotFather có gửi link t.me/…), bấm ', el('b', {}, 'Start'),
+              '. Muốn cả nhóm nhân viên cùng nhận: thêm bot vào nhóm và gửi ', el('code', {}, '/start'), ' trong nhóm. Sau đó quay lại đây bấm Kết nối.'),
+            st.tokenSet && !st.chats.length ? el('div', { class: 'tg-actions' }, connectBtn) : '',
+            st.chats.length ? el('p', { class: 'tg-done' }, '✓ Đã xong') : '')),
+        el('p', { class: 'muted' }, 'Bot nhắn khi: có đơn mới (tên, SĐT, địa chỉ, món hàng, tổng tiền) · đơn QR đã nhận đủ tiền · khách chuyển thiếu tiền.'));
+    }
+    draw();
+    return [
+      el('h2', {}, 'Báo đơn qua Telegram'),
+      el('p', { class: 'muted' }, 'Có đơn mới là điện thoại bạn nhận tin nhắn ngay, không cần mở trang quản lý. Miễn phí.'),
+      box,
     ];
   }
 
