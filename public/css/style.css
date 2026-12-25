@@ -133,6 +133,7 @@ button, input, select, textarea { font: inherit; }
 /* ---------- Thẻ sản phẩm ---------- */
 .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
 .card { position: relative; display: flex; flex-direction: column; }
+.card-media { position: relative; }
 .card-img {
   position: relative; aspect-ratio: 1 / 1; border-radius: var(--radius); overflow: hidden;
   display: grid; place-items: center; font-size: 84px; transition: .3s;

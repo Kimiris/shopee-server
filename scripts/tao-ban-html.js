@@ -1,0 +1,66 @@
+// =============================================================
+//  ĐÓNG GÓI CẢ WEB THÀNH 1 FILE HTML (mở trực tiếp, không cần server)
+//
+//  Cách dùng:   npm run tao-ban-html
+//  Kết quả:     ban-xem-thu/web-ban-hang.html
+//
+//  Mỗi lần sửa giao diện trong thư mục public/ hoặc sản phẩm trong
+//  data/products.json, chạy lại lệnh trên để cập nhật bản HTML.
+// =============================================================
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+
+const PAGES = ['index', 'san-pham', 'product', 'checkout', 'order', 'tra-cuu', 'chinh-sach', 'admin'];
+
+const views = {};
+for (const name of PAGES) {
+  const html = read(`public/${name}.html`);
+  const title = (html.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '';
+  const body = html.match(/<body[^>]*>([\s\S]*)<\/body>/)[1];
+  // Script riêng của trang = thẻ <script> cuối cùng không có src
+  const scripts = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  views[`/${name}.html`] = {
+    title,
+    html: body.replace(/<script[\s\S]*?<\/script>/g, '').trim(),
+    script: scripts.join('\n'),
+  };
+}
+
+const products = JSON.parse(read('data/products.json'));
+// Chặn chuỗi "</script>" lọt vào giữa thẻ script
+const safe = (obj) => JSON.stringify(obj).replace(/<\//g, '<\\/');
+
+const out = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${views['/index.html'].title}</title>
+<meta name="claude:search" content="Bản xem thử website bán đồ leo núi và chạy trail, tông đen vàng cam xanh dương. Xem sản phẩm, chọn size, thêm vào giỏ, đặt hàng COD hoặc chuyển khoản QR tự xác nhận, và quản lý đơn hàng. Giống một cửa hàng thể thao outdoor trực tuyến.">
+<style>
+${read('public/css/style.css')}
+.demo-ribbon{position:fixed;left:12px;bottom:12px;z-index:300;background:#121417;color:#ffc21a;font-size:12px;padding:6px 12px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="demo-ribbon">Bản xem thử · QR tự xác nhận sau 10 giây · Mật khẩu quản lý: admin</div>
+<script>
+${read('public/js/common.js')}
+</script>
+<script>
+const DEMO_PRODUCTS = ${safe(products)};
+const DEMO_VIEWS = ${safe(views)};
+${read('scripts/demo-runtime.js')}
+</script>
+</body>
+</html>
+`;
+
+const outDir = path.join(root, 'ban-xem-thu');
+fs.mkdirSync(outDir, { recursive: true });
+fs.writeFileSync(path.join(outDir, 'web-ban-hang.html'), out);
+console.log(`✅ Đã tạo ban-xem-thu/web-ban-hang.html (${Math.round(out.length / 1024)} KB)`);

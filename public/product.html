@@ -82,7 +82,7 @@
             el('div', { class: 'stock-note' }, out ? '⛔ Tạm hết hàng' : p.stock <= 5 ? `🔥 Chỉ còn ${p.stock} sản phẩm` : '✅ Còn hàng, giao ngay'),
             el('div', { class: 'buy-row' },
               el('button', { class: 'btn btn-outline', disabled: out, onclick: () => { if (addToCart()) { toast('Đã thêm vào giỏ'); openDrawer(); } } }, 'Thêm vào giỏ'),
-              el('button', { class: 'btn btn-primary', disabled: out, onclick: () => { if (addToCart()) location.href = '/checkout.html'; } }, 'Mua ngay')
+              el('button', { class: 'btn btn-primary', disabled: out, onclick: () => { if (addToCart()) navigate('/checkout.html'); } }, 'Mua ngay')
             ),
             el('div', { class: 'policy-box' },
               el('div', {}, '🚚', el('span', {}, `Miễn phí ship đơn từ ${formatVND(CONFIG.freeShipFrom)}, giao 2–4 ngày toàn quốc`)),

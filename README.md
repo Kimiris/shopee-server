@@ -4,6 +4,17 @@ Website bán hàng riêng: danh mục sản phẩm, giỏ hàng, đặt hàng **
 
 Bảng màu: **đen – vàng – cam – xanh dương** (đổi trong `public/css/style.css`, phần `:root`).
 
+## Xem nhanh không cần cài gì
+
+Mở file **`ban-xem-thu/web-ban-hang.html`** bằng trình duyệt (bấm đúp). Đây là cả web gói trong 1 file:
+giỏ hàng, đặt hàng và quản lý đơn lưu tạm trên trình duyệt, thanh toán QR tự xác nhận sau 10 giây
+(giả lập), mật khẩu trang quản lý là `admin`.
+
+Sau khi sửa giao diện (`public/`) hoặc sản phẩm (`data/products.json`), tạo lại file này bằng:
+```
+npm run tao-ban-html
+```
+
 ## Chạy trên máy của bạn
 
 1. Cài **Node.js** bản LTS tại nodejs.org.

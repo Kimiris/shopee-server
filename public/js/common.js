@@ -53,7 +53,13 @@ async function api(url, options = {}) {
   return data;
 }
 
-const param = (name) => new URLSearchParams(location.search).get(name);
+// Điều hướng giữa các trang (bản 1 file HTML sẽ thay các hàm này)
+function currentPath() { return location.pathname; }
+function currentSearch() { return location.search; }
+function navigate(url) { location.href = url; }
+function replaceQuery(qs) { history.replaceState(null, '', '?' + qs); }
+
+const param = (name) => new URLSearchParams(currentSearch()).get(name);
 const findProduct = (id) => PRODUCTS.find((p) => p.id === id);
 const discountPercent = (p) => (p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
 
@@ -131,7 +137,7 @@ function renderHeader() {
   const nav = el(
     'nav',
     { class: 'nav', id: 'nav' },
-    el('a', { href: '/san-pham.html', class: location.pathname.includes('san-pham') && !current ? 'active' : '' }, 'Tất cả'),
+    el('a', { href: '/san-pham.html', class: currentPath().includes('san-pham') && !current ? 'active' : '' }, 'Tất cả'),
     CATEGORIES.map((c) =>
       el('a', { href: `/san-pham.html?cat=${c.id}`, class: current === c.id ? 'active' : '' }, c.name)
     )
@@ -145,7 +151,7 @@ function renderHeader() {
       onsubmit: (e) => {
         e.preventDefault();
         const q = e.target.q.value.trim();
-        location.href = '/san-pham.html' + (q ? `?q=${encodeURIComponent(q)}` : '');
+        navigate('/san-pham.html' + (q ? `?q=${encodeURIComponent(q)}` : ''));
       },
     },
     el('input', { name: 'q', placeholder: 'Tìm giày, balo, áo gió…', value: param('q') || '' }),
@@ -356,6 +362,9 @@ function productCard(p) {
     'article',
     { class: 'card' },
     el(
+      'div',
+      { class: 'card-media' },
+      el(
       'a',
       { href: url, class: 'card-img', style: `background:${p.color}` },
       productVisual(p),
@@ -368,7 +377,8 @@ function productCard(p) {
         p.bestseller ? el('span', { class: 'tag tag-hot' }, 'Bán chạy') : ''
       )
     ),
-    out ? '' : el('a', { href: url, class: 'btn btn-dark card-quick' }, 'Chọn size & mua'),
+      out ? '' : el('a', { href: url, class: 'btn btn-dark card-quick' }, 'Chọn size & mua')
+    ),
     el(
       'div',
       { class: 'card-body' },

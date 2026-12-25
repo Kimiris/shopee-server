@@ -30,7 +30,7 @@
     startPage({ needProducts: false }).then(() => {
       document.getElementById('f').addEventListener('submit', (e) => {
         e.preventDefault();
-        location.href = '/order.html?code=' + encodeURIComponent(e.target.code.value.trim().toUpperCase());
+        navigate('/order.html?code=' + encodeURIComponent(e.target.code.value.trim().toUpperCase()));
       });
       // Các đơn khách đã đặt trên máy này
       const mine = JSON.parse(localStorage.getItem('don-cua-toi') || '[]');

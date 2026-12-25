@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "gia-lap-thanh-toan": "node scripts/gia-lap-thanh-toan.js"
+    "gia-lap-thanh-toan": "node scripts/gia-lap-thanh-toan.js",
+    "tao-ban-html": "node scripts/tao-ban-html.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

@@ -86,7 +86,7 @@
         Object.assign(state, changes);
         const qs = new URLSearchParams();
         for (const [k, v] of Object.entries(state)) if (v) qs.set(k, v);
-        history.replaceState(null, '', '?' + qs);
+        replaceQuery(qs);
         render();
       }
 

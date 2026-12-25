@@ -120,7 +120,7 @@
           const mine = JSON.parse(localStorage.getItem('don-cua-toi') || '[]');
           localStorage.setItem('don-cua-toi', JSON.stringify([code, ...mine].slice(0, 20)));
           Cart.clear();
-          location.href = `/order.html?code=${code}`;
+          navigate(`/order.html?code=${code}`);
         } catch (err) {
           errorBox.textContent = err.message;
           errorBox.hidden = false;
