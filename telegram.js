@@ -104,7 +104,7 @@ module.exports = function createTelegram(dataDir) {
       data.chats.push(c); added.push(c);
     }
     if (!added.length) {
-      if (!data.chats.length) throw new Error('Chưa thấy tin nhắn nào. Mở bot trên Telegram, bấm Start (hoặc gửi /start trong nhóm có bot), rồi bấm "Kết nối" lại.');
+      if (!data.chats.length) throw new Error('Chưa thấy tin nhắn nào. Mở đúng bot trên Telegram, bấm START hoặc gửi cho bot một tin bất kỳ (ví dụ "hi"), rồi bấm "Kết nối" lại.');
       return { added: [] };
     }
     save(data);

@@ -825,3 +825,4 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .tg-num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--dark); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
 .tg-done { color: #2e7d32 !important; font-weight: 600; }
 .tg-step code { background: var(--sand); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+.tg-wait { font-size: 14px; color: #1f4fa0; background: #eaf2ff; padding: 8px 12px; border-radius: 8px; }
