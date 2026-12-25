@@ -42,8 +42,15 @@ const SHOP = {
 // Chỉ bật thanh toán QR khi đã điền đủ thông tin ngân hàng
 const QR_ENABLED = Boolean(SHOP.bankId && SHOP.accountNo);
 
-app.use(express.json());
+// Đọc dữ liệu JSON gửi lên (giới hạn 100KB). Riêng đường tải ảnh cho phép lớn hơn, xử lý ở dưới.
+const UPLOAD_PATH = '/api/admin/upload';
+app.use((req, res, next) => (req.path === UPLOAD_PATH ? next() : express.json()(req, res, next)));
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Ảnh sản phẩm tải lên được lưu cùng ổ đĩa dữ liệu
+const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
 
 // ---------------- Hàm tiện ích ----------------
 
@@ -322,6 +329,139 @@ app.patch('/api/admin/orders/:code', requireAdmin, (req, res) => {
   }
   saveOrders(orders);
   res.json(order);
+});
+
+// ---------------- Quản lý sản phẩm (cần mật khẩu) ----------------
+
+// Tạo mã sản phẩm từ tên: "Giày chạy trail" -> "giay-chay-trail"
+function slugify(text) {
+  return String(text)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'san-pham';
+}
+
+const IMAGE_PATH = /^\/uploads\/[a-f0-9]{16}\.(jpg|png|webp)$/;
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+// Kiểm tra và làm sạch dữ liệu sản phẩm gửi lên từ trang quản lý
+function cleanProduct(body) {
+  const err = (msg) => { throw Object.assign(new Error(msg), { status: 400 }); };
+  const int = (v, label, min = 0) => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min) err(`${label} phải là số nguyên từ ${min} trở lên.`);
+    return n;
+  };
+  const name = String(body.name || '').trim();
+  if (name.length < 2 || name.length > 120) err('Tên sản phẩm cần từ 2 đến 120 ký tự.');
+  const category = String(body.category || '');
+  if (!SLUG.test(category)) err('Chọn danh mục.');
+  const activities = [...new Set((Array.isArray(body.activities) ? body.activities : []).map(String))]
+    .filter((a) => SLUG.test(a));
+  const price = int(body.price, 'Giá bán', 1000);
+  let oldPrice = body.oldPrice === '' || body.oldPrice == null ? null : int(body.oldPrice, 'Giá gốc');
+  if (oldPrice !== null && oldPrice <= price) oldPrice = null; // giá gốc phải cao hơn giá bán mới hiện giảm giá
+  const stock = int(body.stock, 'Tồn kho');
+  const sizes = [...new Set((Array.isArray(body.sizes) ? body.sizes : []).map((x) => String(x).trim()).filter(Boolean))];
+  if (!sizes.length) err('Nhập ít nhất 1 size (sản phẩm không có size thì ghi "Freesize").');
+  if (sizes.length > 30 || sizes.some((x) => x.length > 30)) err('Danh sách size quá dài.');
+  const image = String(body.image || '');
+  if (image && !IMAGE_PATH.test(image)) err('Ảnh không hợp lệ, hãy tải ảnh lên lại.');
+  const color = /^#[0-9a-fA-F]{6}$/.test(body.color) ? body.color : '#f2f2f0';
+  const product = {
+    name, category, activities, price, stock, sizes,
+    isNew: Boolean(body.isNew),
+    bestseller: Boolean(body.bestseller),
+    emoji: String(body.emoji || '📦').slice(0, 8),
+    color,
+    description: String(body.description || '').trim().slice(0, 3000),
+  };
+  if (oldPrice) product.oldPrice = oldPrice;
+  if (image) product.image = image;
+  return product;
+}
+
+// Xóa file ảnh cũ nếu không còn sản phẩm nào dùng
+function removeUnusedImage(image, products) {
+  if (!image || !IMAGE_PATH.test(image) || products.some((p) => p.image === image)) return;
+  fs.rm(path.join(UPLOAD_DIR, path.basename(image)), { force: true }, () => {});
+}
+
+function sendError(res, e) {
+  res.status(e.status || 500).json({ error: e.status ? e.message : 'Có lỗi xảy ra, vui lòng thử lại.' });
+  if (!e.status) console.error(e);
+}
+
+// Thêm sản phẩm mới
+app.post('/api/admin/products', requireAdmin, (req, res) => {
+  try {
+    const products = getProducts();
+    const data = cleanProduct(req.body || {});
+    let id = slugify(data.name);
+    for (let i = 2; products.some((p) => p.id === id); i++) id = `${slugify(data.name)}-${i}`;
+    const product = { id, ...data };
+    products.unshift(product); // sản phẩm mới lên đầu danh sách
+    saveProducts(products);
+    console.log(`➕ Thêm sản phẩm ${id}`);
+    res.status(201).json(product);
+  } catch (e) { sendError(res, e); }
+});
+
+// Sửa sản phẩm (mã sản phẩm giữ nguyên để link cũ không bị hỏng)
+app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
+  try {
+    const products = getProducts();
+    const i = products.findIndex((p) => p.id === req.params.id);
+    if (i < 0) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
+    const oldImage = products[i].image;
+    products[i] = { id: products[i].id, ...cleanProduct(req.body || {}) };
+    saveProducts(products);
+    if (oldImage !== products[i].image) removeUnusedImage(oldImage, products);
+    res.json(products[i]);
+  } catch (e) { sendError(res, e); }
+});
+
+// Chỉ sửa tồn kho (ô sửa nhanh trong bảng)
+app.patch('/api/admin/products/:id/stock', requireAdmin, (req, res) => {
+  const stock = Number(req.body?.stock);
+  if (!Number.isInteger(stock) || stock < 0) return res.status(400).json({ error: 'Tồn kho không hợp lệ' });
+  const products = getProducts();
+  const p = products.find((x) => x.id === req.params.id);
+  if (!p) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
+  p.stock = stock;
+  saveProducts(products);
+  res.json(p);
+});
+
+// Xóa sản phẩm (đơn hàng cũ vẫn giữ tên và giá đã mua)
+app.delete('/api/admin/products/:id', requireAdmin, (req, res) => {
+  const products = getProducts();
+  const p = products.find((x) => x.id === req.params.id);
+  if (!p) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
+  const rest = products.filter((x) => x !== p);
+  saveProducts(rest);
+  removeUnusedImage(p.image, rest);
+  console.log(`🗑️  Xóa sản phẩm ${p.id}`);
+  res.json({ ok: true });
+});
+
+// Tải ảnh lên: trình duyệt đã thu nhỏ ảnh, gửi dạng data URL (base64)
+const IMAGE_TYPES = {
+  jpeg: { ext: 'jpg', check: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  png: { ext: 'png', check: (b) => b.subarray(0, 4).toString('hex') === '89504e47' },
+  webp: { ext: 'webp', check: (b) => b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' },
+};
+app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), (req, res) => {
+  const m = String(req.body?.dataUrl || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return res.status(400).json({ error: 'Chỉ nhận ảnh JPG, PNG hoặc WEBP.' });
+  const buf = Buffer.from(m[2], 'base64');
+  const type = IMAGE_TYPES[m[1]];
+  if (!type.check(buf)) return res.status(400).json({ error: 'File không phải ảnh hợp lệ.' });
+  if (buf.length > 5 * 1024 * 1024) return res.status(400).json({ error: 'Ảnh quá lớn (tối đa 5MB).' });
+  const file = `${crypto.randomBytes(8).toString('hex')}.${type.ext}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, file), buf);
+  res.status(201).json({ url: `/uploads/${file}` });
 });
 
 app.listen(PORT, () => {

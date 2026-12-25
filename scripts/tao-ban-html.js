@@ -42,12 +42,13 @@ const out = `<!DOCTYPE html>
 <meta name="claude:search" content="Bản xem thử website bán đồ leo núi và chạy trail, tông đen vàng cam xanh dương. Xem sản phẩm, chọn size, thêm vào giỏ, đặt hàng COD hoặc chuyển khoản QR tự xác nhận, và quản lý đơn hàng. Giống một cửa hàng thể thao outdoor trực tuyến.">
 <style>
 ${read('public/css/style.css')}
-.demo-ribbon{position:fixed;left:12px;bottom:12px;z-index:300;background:#121417;color:#ffc21a;font-size:12px;padding:6px 12px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.demo-ribbon{position:fixed;left:12px;bottom:12px;z-index:300;background:#121417;color:#ffc21a;font-size:12px;padding:6px 12px;border-radius:999px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+@media(max-width:560px){.demo-ribbon{font-size:11px;max-width:62vw;left:8px;bottom:8px}}
 </style>
 </head>
 <body>
 <div id="app"></div>
-<div class="demo-ribbon">Bản xem thử · QR tự xác nhận sau 10 giây · Mật khẩu quản lý: admin</div>
+<div class="demo-ribbon" title="Bấm để ẩn" onclick="this.remove()">Bản xem thử · QR tự xác nhận sau 10 giây · Mật khẩu quản lý: admin ✕</div>
 <script>
 ${read('public/js/common.js')}
 </script>

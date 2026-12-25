@@ -3,3 +3,4 @@ node_modules
 # Đơn hàng thật của khách: không đưa lên GitHub
 data/orders.json
 data/*.tmp
+data/uploads/

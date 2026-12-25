@@ -34,7 +34,7 @@ const DEMO_CONFIG = {
   hotline: '0900 000 000',
   zalo: '0900000000',
 };
-const DEMO_STOCK_KEY = 'demo-ton-kho';
+const DEMO_PRODUCTS_KEY = 'demo-san-pham';
 const DEMO_ORDERS_KEY = 'demo-don-hang';
 
 const demoLoad = (k, fb) => {
@@ -42,10 +42,11 @@ const demoLoad = (k, fb) => {
 };
 const demoSave = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
+// Danh sách sản phẩm: lần đầu lấy từ dữ liệu mẫu, sau đó lưu trong trình duyệt
 function demoProducts() {
-  const stock = demoLoad(DEMO_STOCK_KEY, {});
-  return DEMO_PRODUCTS.map((p) => ({ ...p, stock: p.id in stock ? stock[p.id] : p.stock }));
+  return demoLoad(DEMO_PRODUCTS_KEY, null) || JSON.parse(JSON.stringify(DEMO_PRODUCTS));
 }
+const demoSaveProducts = (list) => demoSave(DEMO_PRODUCTS_KEY, list);
 
 function demoPublicOrder(o) {
   // QR: sau 10 giây coi như khách đã chuyển khoản (giả lập SePay báo về)
@@ -114,9 +115,8 @@ api = async function (url, options = {}) {
       paymentStatus: 'chua_thanh_toan', status: 'moi', transactions: [],
     });
     demoSave(DEMO_ORDERS_KEY, orders);
-    const stock = demoLoad(DEMO_STOCK_KEY, {});
-    for (const i of items) stock[i.id] = products.find((p) => p.id === i.id).stock - i.qty;
-    demoSave(DEMO_STOCK_KEY, stock);
+    for (const i of items) products.find((p) => p.id === i.id).stock -= i.qty;
+    demoSaveProducts(products);
     return { code };
   }
 
@@ -133,6 +133,57 @@ api = async function (url, options = {}) {
       orders.forEach(demoPublicOrder); // cập nhật các đơn QR đã "thanh toán"
       return demoLoad(DEMO_ORDERS_KEY, []).reverse();
     }
+    // ---- Quản lý sản phẩm (bản xem thử) ----
+    const products = demoProducts();
+    const slug = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'san-pham';
+    const clean = (b) => {
+      const name = String(b.name || '').trim();
+      if (name.length < 2) fail('Tên sản phẩm cần từ 2 đến 120 ký tự.');
+      if (!(Number.isInteger(b.price) && b.price >= 1000)) fail('Giá bán phải là số nguyên từ 1000 trở lên.');
+      if (!(Number.isInteger(b.stock) && b.stock >= 0)) fail('Tồn kho phải là số nguyên từ 0 trở lên.');
+      if (!b.sizes || !b.sizes.length) fail('Nhập ít nhất 1 size (sản phẩm không có size thì ghi "Freesize").');
+      const p = {
+        name, category: b.category, activities: b.activities || [], price: b.price, stock: b.stock, sizes: b.sizes,
+        isNew: !!b.isNew, bestseller: !!b.bestseller, emoji: b.emoji || '📦', color: b.color || '#f2f2f0',
+        description: String(b.description || '').trim(),
+      };
+      if (b.oldPrice > b.price) p.oldPrice = b.oldPrice;
+      if (b.image) p.image = b.image;
+      return p;
+    };
+    if (url === '/api/admin/products' && method === 'POST') {
+      const data = clean(body);
+      let id = slug(data.name);
+      for (let i = 2; products.some((p) => p.id === id); i++) id = `${slug(data.name)}-${i}`;
+      const product = { id, ...data };
+      products.unshift(product);
+      demoSaveProducts(products);
+      return product;
+    }
+    if ((m = url.match(/^\/api\/admin\/products\/([^/]+)\/stock$/)) && method === 'PATCH') {
+      const p = products.find((x) => x.id === m[1]) || fail('Không tìm thấy sản phẩm');
+      p.stock = body.stock;
+      demoSaveProducts(products);
+      return p;
+    }
+    if ((m = url.match(/^\/api\/admin\/products\/([^/]+)$/))) {
+      const i = products.findIndex((x) => x.id === m[1]);
+      if (i < 0) fail('Không tìm thấy sản phẩm');
+      if (method === 'PUT') {
+        products[i] = { id: products[i].id, ...clean(body) };
+        demoSaveProducts(products);
+        return products[i];
+      }
+      if (method === 'DELETE') {
+        products.splice(i, 1);
+        demoSaveProducts(products);
+        return { ok: true };
+      }
+    }
+    // Bản xem thử: giữ ảnh ngay trong trình duyệt (thu nhỏ hơn để đỡ tốn chỗ)
+    if (url === '/api/admin/upload' && method === 'POST') return { url: body.dataUrl };
+
     if ((m = url.match(/^\/api\/admin\/orders\/(.+)$/)) && method === 'PATCH') {
       const o = orders.find((x) => x.code === m[1]) || fail('Không tìm thấy đơn');
       if (body.status) {
