@@ -270,42 +270,63 @@
     function openEditor(p) {
       const isNew = !p;
       const d = p
-        ? { ...p, activities: [...(p.activities || [])] }
-        : { name: '', category: CATEGORIES[0].id, activities: [], price: '', oldPrice: '', stock: 10, sizes: [], isNew: true, bestseller: false, emoji: '📦', color: '#f2f2f0', description: '', image: '' };
+        ? { ...p, activities: [...(p.activities || [])], images: p.images?.length ? [...p.images] : p.image ? [p.image] : [] }
+        : { name: '', category: CATEGORIES[0].id, activities: [], price: '', oldPrice: '', stock: 10, sizes: [], isNew: true, bestseller: false, emoji: '📦', color: '#f2f2f0', description: '', images: [] };
+      const MAX_IMAGES = 10;
 
       const errBox = el('div', { class: 'error', hidden: true });
-      const fileInput = el('input', { type: 'file', accept: 'image/*', hidden: true });
+      const fileInput = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
       const drop = el('div', { class: 'img-drop', tabindex: 0, role: 'button', 'aria-label': 'Chọn ảnh sản phẩm' });
-      const removeImgBtn = el('button', { type: 'button', class: 'btn btn-outline btn-sm' }, 'Bỏ ảnh');
+      const thumbs = el('div', { class: 'ithumbs' });
+      let uploading = 0;
 
       function drawImage(text) {
-        drop.style.background = d.image ? '#fff' : d.color;
+        const main = d.images[0];
+        drop.style.background = main ? '#fff' : d.color;
         drop.replaceChildren(
-          d.image ? el('img', { src: d.image, alt: '' }) : el('span', {}, d.emoji || '📦'),
-          el('div', { class: 'hint' }, text || (d.image ? 'Bấm để đổi ảnh' : 'Bấm hoặc kéo thả ảnh vào đây'))
+          main ? el('img', { src: main, alt: '' }) : el('span', {}, d.emoji || '📦'),
+          el('div', { class: 'hint' }, text || (uploading ? `Đang tải ${uploading} ảnh lên…`
+            : d.images.length >= MAX_IMAGES ? `Đã đủ ${MAX_IMAGES} ảnh`
+            : main ? 'Bấm hoặc kéo thả để thêm ảnh' : 'Bấm hoặc kéo thả ảnh vào đây (chọn được nhiều ảnh)'))
         );
-        removeImgBtn.hidden = !d.image;
+        thumbs.replaceChildren(...d.images.map((src, i) => el('div', { class: 'ithumb' + (i === 0 ? ' main' : '') },
+          el('img', { src, alt: `Ảnh ${i + 1}` }),
+          i === 0 ? el('span', { class: 'ithumb-tag' }, 'Ảnh chính')
+            : el('button', { type: 'button', class: 'ithumb-main', title: 'Đặt làm ảnh chính',
+                onclick: () => { d.images.splice(i, 1); d.images.unshift(src); drawImage(); } }, '★ Chính'),
+          i > 0 ? el('button', { type: 'button', class: 'ithumb-move', title: 'Chuyển sang trái', 'aria-label': 'Chuyển sang trái',
+            onclick: () => { [d.images[i - 1], d.images[i]] = [d.images[i], d.images[i - 1]]; drawImage(); } }, '‹') : '',
+          el('button', { type: 'button', class: 'ithumb-del', title: 'Bỏ ảnh này', 'aria-label': 'Bỏ ảnh này',
+            onclick: () => { d.images.splice(i, 1); drawImage(); } }, '✕')
+        )));
+        thumbs.hidden = !d.images.length;
       }
 
-      async function handleFile(file) {
-        if (!file) return;
-        if (!file.type.startsWith('image/')) { toast('Hãy chọn file ảnh'); return; }
-        drawImage('Đang tải ảnh lên…');
-        try {
-          const dataUrl = await resizeImage(file);
-          const { url } = await adminApi('/api/admin/upload', { method: 'POST', body: JSON.stringify({ dataUrl }) });
-          d.image = url;
+      async function handleFiles(files) {
+        const list = [...(files || [])].filter((f) => f.type.startsWith('image/'));
+        if (!list.length) { if (files?.length) toast('Hãy chọn file ảnh'); return; }
+        const room = MAX_IMAGES - d.images.length - uploading;
+        if (room <= 0) { toast(`Mỗi sản phẩm tối đa ${MAX_IMAGES} ảnh`); return; }
+        if (list.length > room) toast(`Chỉ thêm ${room} ảnh (tối đa ${MAX_IMAGES} ảnh)`);
+        for (const file of list.slice(0, room)) {
+          uploading++;
           drawImage();
-        } catch (e) { toast(e.message); drawImage(); }
+          try {
+            const dataUrl = await resizeImage(file);
+            const { url } = await adminApi('/api/admin/upload', { method: 'POST', body: JSON.stringify({ dataUrl }) });
+            d.images.push(url);
+          } catch (e) { toast(e.message); }
+          uploading--;
+          drawImage();
+        }
       }
 
       drop.addEventListener('click', () => fileInput.click());
       drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
       drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('drag'); });
       drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
-      drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
-      fileInput.addEventListener('change', () => { handleFile(fileInput.files[0]); fileInput.value = ''; });
-      removeImgBtn.addEventListener('click', () => { d.image = ''; drawImage(); });
+      drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('drag'); handleFiles(e.dataTransfer.files); });
+      fileInput.addEventListener('change', () => { const f = [...fileInput.files]; fileInput.value = ''; handleFiles(f); });
 
       const field = (label, input, hint) =>
         el('div', { class: 'field' }, el('label', {}, label), input, hint ? el('small', {}, hint) : '');
@@ -321,6 +342,7 @@
         onsubmit: async (e) => {
           e.preventDefault();
           errBox.hidden = true;
+          if (uploading) { errBox.textContent = 'Đợi ảnh tải lên xong đã nhé.'; errBox.hidden = false; return; }
           const body = {
             ...d,
             price: Number(d.price),
@@ -329,6 +351,7 @@
             sizes: String(d.sizesText ?? d.sizes.join(', ')).split(',').map((x) => x.trim()).filter(Boolean),
           };
           delete body.sizesText;
+          delete body.image;
           delete body.id;
           const btn = form.querySelector('[type=submit]');
           btn.disabled = true;
@@ -352,8 +375,8 @@
         el('div', { class: 'modal-body' },
           el('div', {},
             drop, fileInput,
-            el('div', { class: 'img-tools' }, removeImgBtn),
-            el('p', { style: 'font-size:12px;color:var(--muted)' }, 'Ảnh vuông đẹp nhất. Ảnh tự thu nhỏ trước khi tải lên.'),
+            thumbs,
+            el('p', { style: 'font-size:12px;color:var(--muted)' }, `Tối đa ${MAX_IMAGES} ảnh, ảnh vuông đẹp nhất. Ảnh đầu tiên là ảnh chính, hiện ở danh sách sản phẩm.`),
             el('div', { class: 'two' },
               field('Biểu tượng', emojiInput, 'Dùng khi chưa có ảnh'),
               field('Màu nền', colorInput))

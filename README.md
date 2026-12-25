@@ -47,7 +47,7 @@ npm run tao-ban-html
 Vào **`/admin.html`** → đăng nhập → tab **🏷️ Sản phẩm**:
 
 - **+ Thêm sản phẩm**: tên, danh mục, giá bán, giá gốc (nếu đang giảm), size, tồn kho, hoạt động, nhãn Mới / Bán chạy, mô tả.
-- **Tải ảnh**: bấm vào ô ảnh hoặc kéo thả ảnh vào. Ảnh tự thu nhỏ trước khi tải lên. Không có ảnh thì web dùng biểu tượng và màu nền.
+- **Tải ảnh**: bấm vào ô ảnh hoặc kéo thả ảnh vào, chọn được nhiều ảnh cùng lúc (tối đa 10 ảnh). Ảnh đầu tiên là **ảnh chính**; bấm **★ Chính** để đổi, **‹** để chuyển sang trái, **✕** để bỏ. Ảnh tự thu nhỏ trước khi tải lên. Không có ảnh thì web dùng biểu tượng và màu nền.
 - **Sửa tồn kho nhanh**: gõ số mới ngay trong bảng (ô chuyển cam khi còn ≤ 5, đỏ khi hết).
 - **Xóa**: bấm Xóa, rồi bấm lần nữa để xác nhận. Đơn hàng cũ vẫn giữ tên và giá đã mua.
 

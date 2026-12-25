@@ -69,6 +69,45 @@ function productVisual(p) {
   return el('span', { 'aria-hidden': 'true' }, p.emoji || '📦');
 }
 
+// Tất cả ảnh của sản phẩm (ảnh đầu tiên là ảnh chính)
+const productImages = (p) => (p.images && p.images.length ? p.images : p.image ? [p.image] : []);
+
+// Bộ ảnh ở trang chi tiết: nút trái/phải, vuốt trên điện thoại, hàng ảnh nhỏ
+function productGallery(p) {
+  const imgs = productImages(p);
+  const frame = el('div', { class: 'pdp-img', style: `background:${p.color}` }, productVisual(p));
+  if (imgs.length < 2) return frame;
+  let cur = 0;
+  const mainImg = frame.querySelector('img');
+  mainImg.loading = 'eager';
+  const count = el('span', { class: 'gallery-count' });
+  const strip = el('div', { class: 'gallery-thumbs' }, ...imgs.map((src, i) =>
+    el('button', { type: 'button', 'aria-label': `Xem ảnh ${i + 1}`, onclick: () => show(i) },
+      el('img', { src, alt: '', loading: 'lazy' }))));
+  function show(i) {
+    cur = (i + imgs.length) % imgs.length;
+    mainImg.src = imgs[cur];
+    count.textContent = `${cur + 1}/${imgs.length}`;
+    [...strip.children].forEach((b, j) => b.classList.toggle('active', j === cur));
+    strip.children[cur].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  let startX = null;
+  frame.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+  frame.addEventListener('touchend', (e) => {
+    if (startX == null) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 40) show(cur + (dx < 0 ? 1 : -1));
+    startX = null;
+  });
+  frame.append(
+    el('button', { type: 'button', class: 'gallery-nav prev', 'aria-label': 'Ảnh trước', onclick: () => show(cur - 1) }, '‹'),
+    el('button', { type: 'button', class: 'gallery-nav next', 'aria-label': 'Ảnh sau', onclick: () => show(cur + 1) }, '›'),
+    count);
+  const wrap = el('div', { class: 'pdp-media' }, frame, strip);
+  show(0);
+  return wrap;
+}
+
 // ---------------- Giỏ hàng (lưu trong trình duyệt) ----------------
 const CART_KEY = 'gio-hang';
 

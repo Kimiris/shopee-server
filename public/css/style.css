@@ -198,7 +198,7 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .pdp { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; padding: 36px 0 64px; }
 .pdp-img {
   aspect-ratio: 1/1; border-radius: 20px; display: grid; place-items: center; font-size: 180px;
-  overflow: hidden;
+  overflow: hidden; position: relative;
 }
 .pdp-img img { width: 100%; height: 100%; object-fit: cover; }
 .pdp h1 { margin: 0 0 10px; font-size: 30px; line-height: 1.2; }
@@ -442,3 +442,26 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
   .card-quick { display: none; }
   .qr-box img { max-width: 300px; margin: 0 auto; }
 }
+
+/* Nhiều ảnh sản phẩm (trang quản lý) */
+.ithumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.ithumb { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 2px solid var(--line); background: #fff; }
+.ithumb.main { border-color: var(--orange); }
+.ithumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ithumb button { position: absolute; border: 0; cursor: pointer; padding: 0; font-family: inherit; line-height: 1; }
+.ithumb .ithumb-del { top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgba(18,20,23,.8); color: #fff; font-size: 10px; }
+.ithumb .ithumb-move { top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.92); color: var(--dark); font-size: 15px; font-weight: 700; }
+.ithumb .ithumb-main, .ithumb .ithumb-tag { left: 0; right: 0; bottom: 0; position: absolute; padding: 3px 0; font-size: 10px; font-weight: 600; text-align: center; white-space: nowrap; }
+.ithumb .ithumb-main { background: rgba(18,20,23,.75); color: var(--yellow); }
+.ithumb .ithumb-tag { background: var(--orange); color: #fff; }
+.ithumb button:hover { filter: brightness(1.15); }
+
+/* Bộ ảnh ở trang chi tiết sản phẩm */
+.gallery-thumbs { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; padding-bottom: 4px; }
+.gallery-thumbs button { flex: 0 0 72px; height: 72px; padding: 0; border-radius: 10px; overflow: hidden; border: 2px solid transparent; background: #fff; cursor: pointer; opacity: .7; }
+.gallery-thumbs button.active { border-color: var(--orange); opacity: 1; }
+.gallery-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pdp-media { position: relative; min-width: 0; }
+.gallery-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.9); box-shadow: var(--shadow); font-size: 22px; cursor: pointer; z-index: 2; }
+.gallery-nav.prev { left: 10px; } .gallery-nav.next { right: 10px; }
+.gallery-count { position: absolute; right: 12px; top: 12px; background: rgba(18,20,23,.7); color: #fff; font-size: 12px; padding: 3px 9px; border-radius: 999px; z-index: 2; }

@@ -149,7 +149,8 @@ api = async function (url, options = {}) {
         description: String(b.description || '').trim(),
       };
       if (b.oldPrice > b.price) p.oldPrice = b.oldPrice;
-      if (b.image) p.image = b.image;
+      const imgs = Array.isArray(b.images) ? b.images.slice(0, 10) : b.image ? [b.image] : [];
+      if (imgs.length) { p.image = imgs[0]; p.images = imgs; }
       return p;
     };
     if (url === '/api/admin/products' && method === 'POST') {

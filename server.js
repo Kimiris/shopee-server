@@ -343,6 +343,8 @@ function slugify(text) {
 }
 
 const IMAGE_PATH = /^\/uploads\/[a-f0-9]{16}\.(jpg|png|webp)$/;
+const MAX_IMAGES = 10;
+const imagesOf = (p) => (p.images && p.images.length ? p.images : p.image ? [p.image] : []);
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // Kiểm tra và làm sạch dữ liệu sản phẩm gửi lên từ trang quản lý
@@ -366,8 +368,11 @@ function cleanProduct(body) {
   const sizes = [...new Set((Array.isArray(body.sizes) ? body.sizes : []).map((x) => String(x).trim()).filter(Boolean))];
   if (!sizes.length) err('Nhập ít nhất 1 size (sản phẩm không có size thì ghi "Freesize").');
   if (sizes.length > 30 || sizes.some((x) => x.length > 30)) err('Danh sách size quá dài.');
-  const image = String(body.image || '');
-  if (image && !IMAGE_PATH.test(image)) err('Ảnh không hợp lệ, hãy tải ảnh lên lại.');
+  // Nhiều ảnh: ảnh đầu tiên là ảnh chính (hiện ở danh sách, giỏ hàng)
+  const rawImages = Array.isArray(body.images) ? body.images : body.image ? [body.image] : [];
+  const images = [...new Set(rawImages.map(String))];
+  if (images.length > MAX_IMAGES) err(`Tối đa ${MAX_IMAGES} ảnh cho mỗi sản phẩm.`);
+  if (images.some((x) => !IMAGE_PATH.test(x))) err('Ảnh không hợp lệ, hãy tải ảnh lên lại.');
   const color = /^#[0-9a-fA-F]{6}$/.test(body.color) ? body.color : '#f2f2f0';
   const product = {
     name, category, activities, price, stock, sizes,
@@ -378,15 +383,37 @@ function cleanProduct(body) {
     description: String(body.description || '').trim().slice(0, 3000),
   };
   if (oldPrice) product.oldPrice = oldPrice;
-  if (image) product.image = image;
+  if (images.length) {
+    product.image = images[0];
+    product.images = images;
+  }
   return product;
 }
 
-// Xóa file ảnh cũ nếu không còn sản phẩm nào dùng
-function removeUnusedImage(image, products) {
-  if (!image || !IMAGE_PATH.test(image) || products.some((p) => p.image === image)) return;
-  fs.rm(path.join(UPLOAD_DIR, path.basename(image)), { force: true }, () => {});
+// Xóa các file ảnh cũ nếu không còn sản phẩm nào dùng
+function removeUnusedImages(images, products) {
+  const used = new Set(products.flatMap(imagesOf));
+  for (const image of images) {
+    if (!IMAGE_PATH.test(image) || used.has(image)) continue;
+    fs.rm(path.join(UPLOAD_DIR, path.basename(image)), { force: true }, () => {});
+  }
 }
+
+// Dọn ảnh đã tải lên nhưng không sản phẩm nào dùng (ví dụ tải lên rồi bỏ, không lưu).
+// Chỉ xóa ảnh cũ hơn 1 giờ để không đụng ảnh đang được sửa dở.
+function sweepOrphanImages() {
+  let files;
+  try { files = fs.readdirSync(UPLOAD_DIR); } catch { return; }
+  const used = new Set(getProducts().flatMap(imagesOf).map((x) => path.basename(x)));
+  const cutoff = Date.now() - 60 * 60 * 1000;
+  for (const f of files) {
+    if (used.has(f) || !/^[a-f0-9]{16}\.(jpg|png|webp)$/.test(f)) continue;
+    const full = path.join(UPLOAD_DIR, f);
+    try { if (fs.statSync(full).mtimeMs < cutoff) fs.rmSync(full, { force: true }); } catch {}
+  }
+}
+setTimeout(sweepOrphanImages, 10 * 1000);
+setInterval(sweepOrphanImages, 6 * 60 * 60 * 1000).unref();
 
 function sendError(res, e) {
   res.status(e.status || 500).json({ error: e.status ? e.message : 'Có lỗi xảy ra, vui lòng thử lại.' });
@@ -414,10 +441,10 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
     const products = getProducts();
     const i = products.findIndex((p) => p.id === req.params.id);
     if (i < 0) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
-    const oldImage = products[i].image;
+    const oldImages = imagesOf(products[i]);
     products[i] = { id: products[i].id, ...cleanProduct(req.body || {}) };
     saveProducts(products);
-    if (oldImage !== products[i].image) removeUnusedImage(oldImage, products);
+    removeUnusedImages(oldImages, products);
     res.json(products[i]);
   } catch (e) { sendError(res, e); }
 });
@@ -441,7 +468,7 @@ app.delete('/api/admin/products/:id', requireAdmin, (req, res) => {
   if (!p) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
   const rest = products.filter((x) => x !== p);
   saveProducts(rest);
-  removeUnusedImage(p.image, rest);
+  removeUnusedImages(imagesOf(p), rest);
   console.log(`🗑️  Xóa sản phẩm ${p.id}`);
   res.json({ ok: true });
 });
