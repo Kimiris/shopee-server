@@ -71,6 +71,17 @@
       </div>
     </section>
 
+    <!-- BÀI VIẾT MỚI (blog) -->
+    <section class="section" id="blog-section" hidden>
+      <div class="container">
+        <div class="section-head">
+          <div><h2 id="blog-home-title"></h2><p id="blog-home-sub"></p></div>
+          <a href="/blog.html" class="link-more">Xem tất cả →</a>
+        </div>
+        <div class="post-grid" id="blog-grid"></div>
+      </div>
+    </section>
+
     <!-- CAM KẾT -->
     <section class="section section-sand">
       <div class="container perks" id="perks"></div>
@@ -148,6 +159,17 @@
       tabs.replaceChildren(...ACTIVITIES.map((a) =>
         el('button', { class: 'tab', role: 'tab', 'data-id': a.id, onclick: () => showActivity(a.id) }, a.name)));
       if (ACTIVITIES.length) showActivity(ACTIVITIES[0].id);
+
+      // Bài viết mới
+      if (CONFIG.posts) {
+        api('/api/posts').then((posts) => {
+          if (!posts.length) return;
+          $('blog-home-title').textContent = siteText(SITE.home.blogTitle) || `${blogTitle()}: bài viết mới`;
+          $('blog-home-sub').textContent = siteText(SITE.home.blogSub) || '';
+          $('blog-grid').replaceChildren(...posts.slice(0, 3).map(postCard));
+          $('blog-section').hidden = false;
+        }).catch(() => {});
+      }
 
       // Cam kết
       $('perks').replaceChildren(...(SITE.perks || []).map((k) =>

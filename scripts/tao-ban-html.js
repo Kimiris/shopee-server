@@ -13,7 +13,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-const PAGES = ['index', 'san-pham', 'product', 'checkout', 'order', 'tra-cuu', 'chinh-sach', 'trang', 'admin'];
+const PAGES = ['index', 'san-pham', 'product', 'checkout', 'order', 'tra-cuu', 'chinh-sach', 'trang', 'blog', 'bai-viet', 'admin'];
 
 const views = {};
 for (const name of PAGES) {
@@ -54,10 +54,12 @@ ${read('public/js/site-rules.js')}
 ${read('public/js/variants.js')}
 ${read('public/js/common.js')}
 ${read('public/js/admin-site.js')}
+${read('public/js/admin-blog.js')}
 </script>
 <script>
 const DEMO_PRODUCTS = ${safe(products)};
 const DEMO_SITE = ${safe(JSON.parse(read('data/site.json')))};
+const DEMO_POSTS = ${safe(JSON.parse(read('data/posts.json')))};
 const DEMO_VIEWS = ${safe(views)};
 ${read('scripts/demo-runtime.js')}
 </script>

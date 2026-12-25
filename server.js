@@ -9,7 +9,9 @@ require('dotenv').config(); // Đọc cấu hình từ file .env
 const express = require('express');
 const { checkVariant, checkStock, applyStock, cleanVariants, colorImages } = require('./public/js/variants.js');
 const seo = require('./seo');
-const { mergeSite, addMissingTaxonomy, siteImages, cleanSite } = require('./public/js/site-rules.js');
+const {
+  mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, cleanSite, cleanPost, postImages, postSummary, publishedPosts,
+} = require('./public/js/site-rules.js');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -28,6 +30,9 @@ const SITE_FILE = path.join(DATA_DIR, 'site.json');
 
 // Lần đầu chạy với ổ đĩa mới (trống): chép danh sách sản phẩm mẫu sang
 fs.mkdirSync(DATA_DIR, { recursive: true });
+// Bài viết blog. Lần đầu chạy: lấy các bài mẫu (ở dạng bản nháp) từ data/posts.json
+const POSTS_FILE = path.join(DATA_DIR, 'posts.json');
+if (!fs.existsSync(POSTS_FILE)) fs.copyFileSync(path.join(__dirname, 'data', 'posts.json'), POSTS_FILE);
 if (!fs.existsSync(PRODUCTS_FILE)) {
   fs.copyFileSync(path.join(__dirname, 'data', 'products.json'), PRODUCTS_FILE);
   console.log(`📦 Đã tạo ${PRODUCTS_FILE} từ dữ liệu mẫu`);
@@ -51,14 +56,15 @@ const QR_ENABLED = Boolean(SHOP.bankId && SHOP.accountNo);
 // (cần đăng nhập) cho phép lớn hơn, xử lý ở dưới.
 const UPLOAD_PATH = '/api/admin/upload';
 const SITE_PATH = '/api/admin/site';
+const POSTS_PATH = '/api/admin/posts';
 app.use((req, res, next) =>
-  req.path === UPLOAD_PATH || req.path === SITE_PATH ? next() : express.json()(req, res, next));
+  req.path === UPLOAD_PATH || req.path === SITE_PATH || req.path.startsWith(POSTS_PATH) ? next() : express.json()(req, res, next));
 
 // SEO: các trang HTML được điền sẵn tiêu đề, mô tả, ảnh chia sẻ và mã theo dõi (xem seo.js)
 app.set('trust proxy', true); // Railway đứng trước web, để biết đúng tên miền + https
 const seoCtx = () => {
   const products = getProducts();
-  return { products, site: getSite(products), imagesOf };
+  return { products, site: getSite(products), imagesOf, posts: publishedPosts(getPosts()) };
 };
 app.get(['/', '/*.html'], (req, res, next) => {
   const file = req.path === '/' ? 'index.html' : req.path.slice(1);
@@ -101,6 +107,8 @@ const getProducts = () => readJson(PRODUCTS_FILE, []);
 const getOrders = () => readJson(ORDERS_FILE, []);
 const saveOrders = (orders) => writeJson(ORDERS_FILE, orders);
 const saveProducts = (products) => writeJson(PRODUCTS_FILE, products);
+const getPosts = () => readJson(POSTS_FILE, []);
+const savePosts = (posts) => writeJson(POSTS_FILE, posts);
 
 // Cài đặt web = nội dung mặc định (data/site.json trong code) + phần chủ shop đã sửa.
 // Mục nào chưa sửa thì lấy từ .env (tên shop, hotline, Zalo, phí ship).
@@ -112,6 +120,7 @@ function getSite(products = getProducts()) {
   site.contact.zalo = site.contact.zalo || SHOP.zalo;
   if (site.shipping.fee == null) site.shipping.fee = SHOP.shippingFee;
   if (site.shipping.freeFrom == null) site.shipping.freeFrom = SHOP.freeShipFrom;
+  fillDefaultTexts(site, DEFAULT_SITE);
   return addMissingTaxonomy(site, products);
 }
 
@@ -196,6 +205,7 @@ function publicConfig(site = getSite()) {
     qrEnabled: QR_ENABLED,
     hotline: site.contact.hotline,
     zalo: site.contact.zalo,
+    posts: getPosts().filter((p) => p.published).length, // số bài blog đã đăng
     site,
   };
 }
@@ -455,7 +465,9 @@ function cleanProduct(body) {
 }
 
 // Ảnh đang được dùng: ảnh sản phẩm + logo, banner, ảnh danh mục, ảnh trong các trang
-const usedImages = (products) => new Set([...products.flatMap(imagesOf), ...siteImages(getSite(products))]);
+const usedImages = (products) => new Set([
+  ...products.flatMap(imagesOf), ...siteImages(getSite(products)), ...getPosts().flatMap(postImages),
+]);
 
 // Xóa các file ảnh cũ nếu không còn sản phẩm nào dùng
 function removeUnusedImages(images, products) {
@@ -560,6 +572,48 @@ app.put(SITE_PATH, requireAdmin, express.json({ limit: '1mb' }), (req, res) => {
     // Ảnh cũ không còn dùng (logo, banner...) sẽ được dọn định kỳ, không xóa ngay để còn đổi ý
     res.json(publicConfig(getSite(products)));
   } catch (e) { sendError(res, e); }
+});
+
+// ---- Blog ----
+// Khách xem: chỉ bài đã đăng
+app.get('/api/posts', (req, res) => res.json(publishedPosts(getPosts()).map(postSummary)));
+app.get('/api/posts/:slug', (req, res) => {
+  const p = getPosts().find((x) => x.slug === req.params.slug && x.published);
+  if (!p) return res.status(404).json({ error: 'Không tìm thấy bài viết' });
+  res.json(p);
+});
+// Quản lý: mọi bài, cả bản nháp
+const postJson = express.json({ limit: '1mb' });
+const httpErr = (msg) => { throw Object.assign(new Error(msg), { status: 400 }); };
+const postOpts = (posts, current) => ({ posts, current, products: getProducts(), isImage: (x) => IMAGE_PATH.test(x), err: httpErr });
+app.get(POSTS_PATH, requireAdmin, (req, res) =>
+  res.json(getPosts().sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))));
+app.post(POSTS_PATH, requireAdmin, postJson, (req, res) => {
+  try {
+    const posts = getPosts();
+    const post = cleanPost(req.body || {}, postOpts(posts, null));
+    posts.push(post);
+    savePosts(posts);
+    res.status(201).json(post);
+  } catch (e) { sendError(res, e); }
+});
+app.put(`${POSTS_PATH}/:id`, requireAdmin, postJson, (req, res) => {
+  try {
+    const posts = getPosts();
+    const i = posts.findIndex((p) => p.id === req.params.id);
+    if (i < 0) return res.status(404).json({ error: 'Không tìm thấy bài viết' });
+    posts[i] = cleanPost(req.body || {}, postOpts(posts, posts[i]));
+    savePosts(posts);
+    res.json(posts[i]);
+  } catch (e) { sendError(res, e); }
+});
+app.delete(`${POSTS_PATH}/:id`, requireAdmin, (req, res) => {
+  const posts = getPosts();
+  const p = posts.find((x) => x.id === req.params.id);
+  if (!p) return res.status(404).json({ error: 'Không tìm thấy bài viết' });
+  savePosts(posts.filter((x) => x !== p));
+  removeUnusedImages(postImages(p), getProducts());
+  res.json({ ok: true });
 });
 
 app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), (req, res) => {

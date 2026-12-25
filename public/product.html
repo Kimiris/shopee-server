@@ -17,6 +17,10 @@
       <div class="section-head"><h2>Có thể bạn cũng cần</h2></div>
       <div class="grid" id="related"></div>
     </section>
+    <section class="section" style="padding-top:0" id="posts-section" hidden>
+      <div class="section-head"><h2>Bài viết liên quan</h2></div>
+      <div class="post-grid" id="posts"></div>
+    </section>
   </main>
 
   <div id="site-footer"></div>
@@ -140,6 +144,16 @@
         (x) => x.id !== p.id && x.stock > 0 && (x.activities || []).some((a) => (p.activities || []).includes(a))
       ).slice(0, 4);
       document.getElementById('related').replaceChildren(...related.map(productCard));
+
+      // Bài viết có nhắc tới sản phẩm này (tốt cho SEO và giúp khách yên tâm hơn)
+      if (CONFIG.posts) {
+        api('/api/posts').then((posts) => {
+          const mine = posts.filter((x) => (x.products || []).includes(p.id)).slice(0, 3);
+          if (!mine.length) return;
+          document.getElementById('posts').replaceChildren(...mine.map(postCard));
+          document.getElementById('posts-section').hidden = false;
+        }).catch(() => {});
+      }
     });
   </script>
 </body>

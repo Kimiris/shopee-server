@@ -24,10 +24,88 @@ const SITE_SECTIONS = [
   ['pages', '📄', 'Trang thông tin'],
   ['shipping', '🚚', 'Phí vận chuyển'],
   ['footer', '⬇️', 'Chân trang'],
+  ['blog', '📝', 'Blog'],
   ['seo', '📈', 'SEO & Quảng cáo'],
 ];
 
 const cloneSite = (x) => JSON.parse(JSON.stringify(x));
+
+// Khung soạn nội dung: thanh công cụ + ô soạn + xem trước.
+// Dùng cho Trang thông tin, Blog, Giới thiệu danh mục.
+// opts: { value, onChange(v), uploadImage, rows, products (để chèn link sản phẩm), tips }
+function richEditor(opts) {
+  const { onChange, uploadImage, rows = 18, products } = opts;
+  const ta = el('textarea', { class: 'page-editor', rows, spellcheck: 'false' }, opts.value || '');
+  const preview = el('div', { class: 'page-preview' });
+  const drawPreview = () => preview.replaceChildren(renderRich(ta.value || ''));
+  const sync = () => { onChange(ta.value); drawPreview(); };
+  ta.addEventListener('input', sync);
+
+  function surround(before, after, placeholder) {
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    const sel = ta.value.slice(a, b) || placeholder;
+    ta.setRangeText(before + sel + after, a, b, 'end');
+    ta.setSelectionRange(a + before.length, a + before.length + sel.length);
+    ta.focus(); sync();
+  }
+  function block(text) {
+    const a = ta.selectionStart, v = ta.value;
+    const pre = a === 0 ? '' : v[a - 1] !== '\n' ? '\n\n' : a > 1 && v[a - 2] !== '\n' ? '\n' : '';
+    ta.setRangeText(pre + text + '\n', a, ta.selectionEnd, 'end');
+    ta.focus(); sync();
+  }
+  function linePrefix(prefix, numbered) {
+    const v = ta.value;
+    const a = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+    let b = ta.selectionEnd;
+    const nl = v.indexOf('\n', b);
+    b = nl === -1 ? v.length : Math.max(b, nl === b ? b : nl);
+    const seg = v.slice(a, b) || 'Nội dung';
+    const out = seg.split('\n').map((l, k) => (numbered ? `${k + 1}. ` : prefix) + l.replace(/^(#{1,3}\s|\s*[-*]\s|\s*\d+[.)]\s|>\s?)/, '')).join('\n');
+    ta.setRangeText(out, a, b, 'end');
+    ta.focus(); sync();
+  }
+  const imgInput = el('input', { type: 'file', accept: 'image/*', hidden: true,
+    onchange: async (e) => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      toast('Đang tải ảnh lên…');
+      try { block(`![${f.name.replace(/\.[a-z]+$/i, '')}](${await uploadImage(f, 1600)})`); } catch (er) { toast(er.message); }
+    } });
+  // Chèn link tới một sản phẩm trong shop (liên kết nội bộ, tốt cho SEO)
+  const productSel = products && products.length ? el('select', { class: 'tool-select', 'aria-label': 'Chèn link sản phẩm',
+    onchange: (e) => {
+      const p = products.find((x) => x.id === e.target.value);
+      e.target.value = '';
+      if (p) surround('[', `](/product.html?id=${p.id})`, p.name);
+    } }, el('option', { value: '' }, '🛒 Link sản phẩm…'), ...products.map((p) => el('option', { value: p.id }, p.name))) : '';
+  const tool = (label, title, fn) => el('button', { type: 'button', class: 'tool-btn', title, onclick: fn }, label);
+  const toolbar = el('div', { class: 'toolbar' },
+    tool('Tiêu đề', 'Tiêu đề lớn (## )', () => linePrefix('## ')),
+    tool('Tiêu đề nhỏ', 'Tiêu đề nhỏ (### )', () => linePrefix('### ')),
+    tool('B', 'Chữ đậm', () => surround('**', '**', 'chữ đậm')),
+    tool('I', 'Chữ nghiêng', () => surround('*', '*', 'chữ nghiêng')),
+    tool('• Danh sách', 'Gạch đầu dòng', () => linePrefix('- ')),
+    tool('1. Đánh số', 'Danh sách đánh số', () => linePrefix('', true)),
+    tool('▦ Bảng', 'Chèn bảng (ví dụ bảng size)', () => block('| Size | Cỡ giày | Chiều dài bàn chân |\n|---|---|---|\n| S | 35 – 38 | 22 – 24 cm |\n| M | 39 – 42 | 24,5 – 26,5 cm |')),
+    tool('💬 Ghi chú', 'Ô ghi chú màu vàng', () => linePrefix('> ')),
+    tool('🔗 Link', 'Chèn link', () => {
+      const url = window.prompt('Dán link (https://… hoặc /trang.html?p=…):', 'https://');
+      if (url && url !== 'https://') surround('[', `](${url.trim()})`, 'chữ hiện ra');
+    }),
+    productSel,
+    uploadImage ? tool('🖼 Ảnh', 'Chèn ảnh', () => imgInput.click()) : '',
+    tool('— Kẻ ngang', 'Đường kẻ ngang', () => block('---')),
+    imgInput);
+  drawPreview();
+  return el('div', { class: 'rich-editor' },
+    toolbar,
+    el('div', { class: 'editor-split' },
+      el('div', {}, el('div', { class: 'split-label' }, 'Soạn nội dung'), ta),
+      el('div', {}, el('div', { class: 'split-label' }, 'Xem trước'), preview)),
+    el('small', { class: 'muted' }, opts.tips || 'Mẹo: ## Tiêu đề · **chữ đậm** · - gạch đầu dòng · | bảng | · {mien_phi_ship}, {phi_ship}, {hotline} tự thay bằng số thật.'));
+}
+
 
 async function renderSiteSettings(main, deps) {
   const { adminApi, uploadImage } = deps;
@@ -152,6 +230,20 @@ async function renderSiteSettings(main, deps) {
     return el('div', { class: 'link-pick' }, sel, custom);
   }
 
+  // Đoạn giới thiệu (SEO) hiện ở cuối trang danh mục. Mở ra mới tạo khung soạn cho nhẹ.
+  function seoTextBox(it, label) {
+    const sum = el('summary', {}, it.seoText ? '✓ Đoạn giới thiệu (SEO) – bấm để sửa' : '＋ Thêm đoạn giới thiệu (SEO)');
+    const box = el('details', { class: 'tax-seo' }, sum);
+    box.addEventListener('toggle', () => {
+      if (!box.open || box.querySelector('.rich-editor')) return;
+      box.append(
+        el('small', { class: 'muted' }, `Hiện ở cuối trang ${label.toLowerCase()} này, giúp trang lên Google với từ khóa như "${(it.name || '').toLowerCase()}". Nên 150–300 chữ: ${label.toLowerCase()} gồm gì, chọn thế nào, vì sao mua ở shop.`),
+        richEditor({ value: it.seoText, rows: 10, uploadImage, products,
+          onChange: (v) => { it.seoText = v; markDirty(); sum.textContent = v ? '✓ Đoạn giới thiệu (SEO)' : '＋ Thêm đoạn giới thiệu (SEO)'; } }));
+    }, { once: false });
+    return box;
+  }
+
   // Danh sách danh mục / dòng sản phẩm: sửa tên, mô tả, ảnh, đổi thứ tự, xóa
   function taxonomyEditor(list, { label, countOf, addLabel }) {
     const wrap = el('div', { class: 'tax-list' });
@@ -171,7 +263,8 @@ async function renderSiteSettings(main, deps) {
                   oninput: (e) => { it.name = e.target.value; markDirty(); } })),
               el('input', { value: it.desc || '', maxlength: 100, placeholder: 'Mô tả ngắn (không bắt buộc)', 'aria-label': 'Mô tả ngắn',
                 oninput: (e) => { it.desc = e.target.value; markDirty(); } }),
-              el('small', { class: 'tax-meta' }, it.id ? `${n} sản phẩm` : 'Mục mới – bấm "Lưu thay đổi" để tạo')),
+              el('small', { class: 'tax-meta' }, it.id ? `${n} sản phẩm` : 'Mục mới – bấm "Lưu thay đổi" để tạo'),
+              seoTextBox(it, label)),
             el('div', { class: 'tax-actions' },
               el('button', { type: 'button', class: 'icon-btn', title: 'Chuyển lên', 'aria-label': 'Chuyển lên', disabled: i === 0, onclick: up }, '↑'),
               el('button', { type: 'button', class: 'icon-btn', title: 'Chuyển xuống', 'aria-label': 'Chuyển xuống', disabled: i === list.length - 1, onclick: down }, '↓'),
@@ -274,6 +367,20 @@ async function renderSiteSettings(main, deps) {
       ];
     },
     seo: () => seoSection(),
+    blog: () => {
+      S.blog = S.blog || { title: 'Blog', intro: '', showInMenu: true };
+      return [
+        el('h2', {}, 'Blog'),
+        el('p', { class: 'muted' }, 'Viết bài ở tab "📝 Blog" trên cùng. Ở đây chỉnh tên và lời giới thiệu của trang blog.'),
+        F('Tên mục blog', txt(S.blog, 'title', { maxlength: 60, placeholder: 'Ví dụ: Góc chạy bộ' }), 'Hiện trên menu và tiêu đề trang blog.'),
+        F('Giới thiệu trang blog', txt(S.blog, 'intro', { rows: 3, maxlength: 300 }), 'Một hai câu dưới tiêu đề. Cũng là mô tả trang blog trên Google.'),
+        check(S.blog, 'showInMenu', 'Hiện link blog trên menu và chân trang (khi đã có bài đăng)'),
+        el('div', { class: 'sub-card' }, el('b', {}, 'Mục "Bài viết mới" trên trang chủ'),
+          el('div', { class: 'two' },
+            F('Tiêu đề', txt(S.home, 'blogTitle', { maxlength: 80, placeholder: 'Kinh nghiệm chạy bộ & trail' })),
+            F('Mô tả', txt(S.home, 'blogSub', { maxlength: 160 })))),
+      ];
+    },
     footer: () => [
       el('h2', {}, 'Chân trang'),
       F('Giới thiệu ngắn', txt(S.footer, 'about', { rows: 3, maxlength: 300 })),
@@ -409,60 +516,7 @@ async function renderSiteSettings(main, deps) {
 
     if (!pg) return [el('h2', {}, 'Trang thông tin'), guide, list];
 
-    const ta = el('textarea', { class: 'page-editor', rows: 18, spellcheck: 'false' }, pg.content || '');
-    const preview = el('div', { class: 'page-preview' });
-    const drawPreview = () => preview.replaceChildren(renderRich(pg.content || ''));
-    const sync = () => { pg.content = ta.value; markDirty(); drawPreview(); };
-    ta.addEventListener('input', sync);
-
-    function surround(before, after, placeholder) {
-      const a = ta.selectionStart, b = ta.selectionEnd;
-      const sel = ta.value.slice(a, b) || placeholder;
-      ta.setRangeText(before + sel + after, a, b, 'end');
-      ta.setSelectionRange(a + before.length, a + before.length + sel.length);
-      ta.focus(); sync();
-    }
-    function block(text) {
-      const a = ta.selectionStart, v = ta.value;
-      const pre = a === 0 ? '' : v[a - 1] !== '\n' ? '\n\n' : a > 1 && v[a - 2] !== '\n' ? '\n' : '';
-      ta.setRangeText(pre + text + '\n', a, ta.selectionEnd, 'end');
-      ta.focus(); sync();
-    }
-    function linePrefix(prefix, numbered) {
-      const v = ta.value;
-      const a = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
-      let b = ta.selectionEnd;
-      const nl = v.indexOf('\n', b);
-      b = nl === -1 ? v.length : Math.max(b, nl === b ? b : nl);
-      const seg = v.slice(a, b) || 'Nội dung';
-      const out = seg.split('\n').map((l, k) => (numbered ? `${k + 1}. ` : prefix) + l.replace(/^(#{1,3}\s|\s*[-*]\s|\s*\d+[.)]\s|>\s?)/, '')).join('\n');
-      ta.setRangeText(out, a, b, 'end');
-      ta.focus(); sync();
-    }
-    const imgInput = el('input', { type: 'file', accept: 'image/*', hidden: true,
-      onchange: async (e) => {
-        const f = e.target.files[0]; e.target.value = '';
-        if (!f) return;
-        toast('Đang tải ảnh lên…');
-        try { block(`![${f.name.replace(/\.[a-z]+$/i, '')}](${await uploadImage(f, 1600)})`); } catch (er) { toast(er.message); }
-      } });
-    const tool = (label, title, fn) => el('button', { type: 'button', class: 'tool-btn', title, onclick: fn }, label);
-    const toolbar = el('div', { class: 'toolbar' },
-      tool('Tiêu đề', 'Tiêu đề lớn (## )', () => linePrefix('## ')),
-      tool('Tiêu đề nhỏ', 'Tiêu đề nhỏ (### )', () => linePrefix('### ')),
-      tool('B', 'Chữ đậm', () => surround('**', '**', 'chữ đậm')),
-      tool('I', 'Chữ nghiêng', () => surround('*', '*', 'chữ nghiêng')),
-      tool('• Danh sách', 'Gạch đầu dòng', () => linePrefix('- ')),
-      tool('1. Đánh số', 'Danh sách đánh số', () => linePrefix('', true)),
-      tool('▦ Bảng', 'Chèn bảng (ví dụ bảng size)', () => block('| Size | Cỡ giày | Chiều dài bàn chân |\n|---|---|---|\n| S | 35 – 38 | 22 – 24 cm |\n| M | 39 – 42 | 24,5 – 26,5 cm |')),
-      tool('💬 Ghi chú', 'Ô ghi chú màu vàng', () => linePrefix('> ')),
-      tool('🔗 Link', 'Chèn link', () => {
-        const url = window.prompt('Dán link (https://… hoặc /trang.html?p=…):', 'https://');
-        if (url && url !== 'https://') surround('[', `](${url.trim()})`, 'chữ hiện ra');
-      }),
-      tool('🖼 Ảnh', 'Chèn ảnh', () => imgInput.click()),
-      tool('— Kẻ ngang', 'Đường kẻ ngang', () => block('---')),
-      imgInput);
+    const ed = richEditor({ value: pg.content, onChange: (v) => { pg.content = v; markDirty(); }, uploadImage });
 
     let armed = false;
     const delBtn = el('button', { type: 'button', class: 'btn btn-danger btn-sm',
@@ -476,7 +530,6 @@ async function renderSiteSettings(main, deps) {
         pages.splice(sitePageIdx, 1); sitePageIdx = 0; markDirty(); drawSection();
       } }, 'Xóa trang này');
 
-    drawPreview();
     return [
       el('h2', {}, 'Trang thông tin'),
       el('p', { class: 'muted' }, 'Hướng dẫn chọn size, giao hàng, đổi trả, bảo mật, giới thiệu… Bạn có thể thêm trang mới (ví dụ "Lịch chạy cộng đồng").'),
@@ -488,11 +541,7 @@ async function renderSiteSettings(main, deps) {
             F('Tên trang', txt(pg, 'title', { maxlength: 80, after: () => { list.querySelector('.page-item.active b').textContent = pg.title || '(chưa có tên)'; } })),
             el('div', { class: 'field' }, el('label', {}, 'Hiển thị'), check(pg, 'footer', 'Hiện link ở chân trang'),
               pg.slug ? el('small', {}, 'Link: ', el('a', { href: pageUrl(pg.slug), target: '_blank', rel: 'noopener', class: 'link-more' }, pageUrl(pg.slug))) : '')),
-          toolbar,
-          el('div', { class: 'editor-split' },
-            el('div', {}, el('div', { class: 'split-label' }, 'Soạn nội dung'), ta),
-            el('div', {}, el('div', { class: 'split-label' }, 'Xem trước'), preview)),
-          el('small', { class: 'muted' }, 'Mẹo: ## Tiêu đề · **chữ đậm** · - gạch đầu dòng · | bảng | · {mien_phi_ship}, {phi_ship}, {hotline} tự thay bằng số thật.'),
+          ed,
           el('div', { style: 'margin-top:14px' }, delBtn))),
     ];
   }

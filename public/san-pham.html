@@ -29,6 +29,8 @@
         </select>
       </div>
       <div class="grid" id="grid"></div>
+      <!-- Đoạn giới thiệu (SEO) của danh mục / dòng sản phẩm: sửa trong Cài đặt web -->
+      <section class="seo-text" id="seo-text" hidden></section>
       <div style="height:64px"></div>
     </div>
   </main>
@@ -76,6 +78,11 @@
         if (state.sort === 'sale') list = list.filter((p) => discountPercent(p) > 0);
         // Hàng hết luôn nằm cuối
         list.sort((a, b) => (a.stock <= 0) - (b.stock <= 0));
+
+        const intro = !state.q && (cat && act ? '' : (cat || act || {}).seoText);
+        const seoBox = document.getElementById('seo-text');
+        seoBox.hidden = !intro;
+        seoBox.replaceChildren(intro ? renderRich(siteText(intro)) : '');
 
         document.getElementById('grid').replaceChildren(
           ...(list.length

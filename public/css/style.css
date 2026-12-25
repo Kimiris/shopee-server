@@ -721,3 +721,84 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .copy-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .copy-row code { background: var(--sand); padding: 6px 10px; border-radius: 8px; font-size: 13px; word-break: break-all; }
 @media (max-width: 700px) { .copy-row { grid-template-columns: 1fr; } }
+
+/* ---------- Blog ---------- */
+.page-intro { margin: 8px 0 0; color: var(--muted); max-width: 680px; }
+.blog-main { padding: 28px 20px 64px; }
+.blog-main .chips { margin-bottom: 22px; }
+.post-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.post-card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; transition: transform .2s, box-shadow .2s; }
+.post-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.post-cover { aspect-ratio: 16 / 9; background: linear-gradient(150deg, #1d2128, #123f80); display: grid; place-items: center; font-size: 42px; overflow: hidden; }
+.post-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.post-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.post-body h3 { margin: 0; font-size: 18px; line-height: 1.35; color: var(--dark); }
+.post-body p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.post-body .link-more { margin-top: auto; font-size: 14px; }
+.post-meta { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--muted); }
+.post-topic { display: inline-block; background: var(--blue-soft); color: var(--blue); font-weight: 600; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+.article-wrap { padding-top: 24px; padding-bottom: 64px; }
+.article { max-width: 760px; margin: 0 auto; }
+.article-head h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.2; margin: 12px 0 10px; color: var(--dark); }
+.article-meta { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+.article-cover { width: 100%; border-radius: 16px; display: block; margin-bottom: 26px; aspect-ratio: 16 / 9; object-fit: cover; }
+.article .rich { font-size: 17px; line-height: 1.8; }
+.article-products { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
+.article-products .grid { grid-template-columns: repeat(3, 1fr); }
+.article-share { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 32px; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.article-share b { margin-right: 4px; font-size: 14px; }
+.article-share button.chip { font: inherit; font-size: 14px; cursor: pointer; }
+.article-related { margin-top: 48px; }
+.article-related h2, .article-products h2 { font-size: 22px; margin: 0 0 16px; }
+.seo-text { max-width: 860px; margin: 48px auto 0; padding-top: 28px; border-top: 1px solid var(--line); }
+.seo-text .rich { color: #3b3f45; }
+@media (max-width: 900px) { .post-grid, .article-products .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) {
+  .post-grid { grid-template-columns: 1fr; gap: 16px; }
+  .article-products .grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .article .rich { font-size: 16px; }
+}
+.tool-select { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; max-width: 200px; cursor: pointer; }
+.rich-editor { min-width: 0; }
+.tax-seo { margin-top: 2px; }
+.tax-seo summary { cursor: pointer; color: var(--blue); font-size: 13px; font-weight: 600; padding: 4px 0; }
+.tax-seo[open] summary { margin-bottom: 8px; }
+.tax-seo .rich-editor { margin-top: 8px; }
+.tax-seo .page-editor, .tax-seo .page-preview { min-height: 220px; }
+
+/* ---------- Trang quản lý: Blog ---------- */
+.post-admin-list { display: flex; flex-direction: column; gap: 10px; }
+.post-admin-row { display: flex; align-items: center; gap: 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+.post-admin-cover { width: 88px; height: 56px; border-radius: 8px; overflow: hidden; background: var(--sand); display: grid; place-items: center; font-size: 22px; flex: none; }
+.post-admin-cover img { width: 100%; height: 100%; object-fit: cover; }
+.post-admin-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.post-admin-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-admin-info small { color: var(--muted); font-size: 12px; }
+.post-admin-actions { display: flex; gap: 6px; }
+.badge.ok { background: #e7f6ea; color: #2e7d32; }
+.badge.draft { background: #f1f1ef; color: #6b6f76; }
+.seo-score { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+.seo-score.good, .seo-score-big.good { background: #e7f6ea; color: #2e7d32; }
+.seo-score.mid, .seo-score-big.mid { background: #fff4dc; color: #a15c00; }
+.seo-score.low, .seo-score-big.low { background: #fdecec; color: #c62828; }
+.post-editor { display: grid; grid-template-columns: 1fr 300px; gap: 18px; align-items: start; padding-bottom: 90px; }
+.post-editor-main { min-width: 0; }
+.post-editor-side { position: sticky; top: 88px; }
+.seo-score-big { font-weight: 700; padding: 10px 12px; border-radius: 10px; margin-bottom: 10px; }
+.seo-checks ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.seo-checks li { display: flex; gap: 8px; font-size: 14px; line-height: 1.4; }
+.seo-checks li > span { flex: none; width: 18px; font-weight: 700; }
+.seo-checks li.ok > span { color: #2e7d32; }
+.seo-checks li.no { color: #5b5f66; }
+.seo-checks li small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.post-products { display: flex; flex-direction: column; gap: 10px; }
+.post-products .chip { font: inherit; font-size: 13px; cursor: pointer; }
+.post-products input[type=search] { max-width: 360px; }
+@media (max-width: 1000px) {
+  .post-editor { grid-template-columns: 1fr; }
+  .post-editor-side { position: static; }
+}
+@media (max-width: 560px) {
+  .post-admin-row { flex-wrap: wrap; }
+  .post-admin-info { flex-basis: calc(100% - 102px); }
+}

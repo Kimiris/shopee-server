@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bài viết</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container article-wrap" id="article"><div class="empty">Đang tải…</div></main>
+  <div id="site-footer"></div>
+
+  <script src="/js/site-rules.js"></script>
+  <script src="/js/variants.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    startPage().then(async () => {
+      const box = document.getElementById('article');
+      let post, all = [];
+      try {
+        [post, all] = await Promise.all([api('/api/posts/' + encodeURIComponent(param('p') || '')), api('/api/posts')]);
+      } catch (e) {
+        box.replaceChildren(el('div', { class: 'empty' }, el('div', { style: 'font-size:48px' }, '📝'),
+          el('p', {}, 'Không tìm thấy bài viết này.'), el('a', { href: '/blog.html', class: 'btn btn-primary' }, 'Xem các bài khác')));
+        return;
+      }
+      document.title = `${post.title} – ${CONFIG.shopName}`;
+      const url = location.origin + postUrl(post.slug);
+
+      // Sản phẩm gắn trong bài (giúp người đọc mua ngay)
+      const items = (post.products || []).map((id) => PRODUCTS.find((p) => p.id === id)).filter(Boolean);
+      // Bài liên quan: cùng chủ đề trước, sau đó bài mới nhất
+      const others = all.filter((p) => p.slug !== post.slug);
+      const related = [...others.filter((p) => post.topic && p.topic === post.topic), ...others.filter((p) => !post.topic || p.topic !== post.topic)].slice(0, 3);
+
+      const copy = async () => { try { await navigator.clipboard.writeText(url); toast('Đã chép link bài viết'); } catch { toast(url); } };
+      box.replaceChildren(
+        el('nav', { class: 'breadcrumb' }, el('a', { href: '/' }, 'Trang chủ'), ' / ', el('a', { href: '/blog.html' }, blogTitle()),
+          post.topic ? [' / ', el('a', { href: `/blog.html?chu-de=${encodeURIComponent(post.topic)}` }, post.topic)] : ''),
+        el('article', { class: 'article' },
+          el('header', { class: 'article-head' },
+            post.topic ? el('a', { class: 'post-topic', href: `/blog.html?chu-de=${encodeURIComponent(post.topic)}` }, post.topic) : '',
+            el('h1', {}, post.title),
+            el('div', { class: 'article-meta' }, `${CONFIG.shopName} · ${formatDate(post.publishedAt)}`)),
+          post.cover ? el('img', { class: 'article-cover', src: post.cover, alt: post.title }) : '',
+          renderRich(post.content),
+          items.length ? el('section', { class: 'article-products' },
+            el('h2', {}, 'Sản phẩm trong bài'),
+            el('div', { class: 'grid' }, ...items.map(productCard))) : '',
+          el('div', { class: 'article-share' }, el('b', {}, 'Chia sẻ bài viết:'),
+            el('a', { class: 'chip', target: '_blank', rel: 'noopener', href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}` }, 'Facebook'),
+            el('button', { type: 'button', class: 'chip', onclick: copy }, 'Chép link'))),
+        related.length ? el('section', { class: 'article-related' },
+          el('h2', {}, 'Bài viết khác'),
+          el('div', { class: 'post-grid' }, ...related.map(postCard))) : '');
+    });
+  </script>
+</body>
+</html>

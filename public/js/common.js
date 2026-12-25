@@ -27,6 +27,22 @@ function applySite(site) {
 const siteText = (t) => fillText(t, CONFIG);
 const findPage = (slug) => (SITE.pages || []).find((pg) => pg.slug === slug);
 const pageUrl = (slug) => `/trang.html?p=${slug}`;
+const postUrl = (slug) => `/bai-viet.html?p=${encodeURIComponent(slug)}`;
+// Blog hiện trên menu khi đã có bài đăng và chủ shop bật "Hiện trên menu"
+const blogOn = () => (CONFIG.posts || 0) > 0 && (SITE.blog || {}).showInMenu !== false;
+const blogTitle = () => (SITE.blog && SITE.blog.title) || 'Blog';
+const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+
+// Thẻ bài viết (trang blog, trang chủ, trang sản phẩm)
+function postCard(p) {
+  return el('a', { href: postUrl(p.slug), class: 'post-card' },
+    el('div', { class: 'post-cover' }, p.cover ? el('img', { src: p.cover, alt: '', loading: 'lazy' }) : el('span', { 'aria-hidden': 'true' }, '📝')),
+    el('div', { class: 'post-body' },
+      el('div', { class: 'post-meta' }, p.topic ? el('span', { class: 'post-topic' }, p.topic) : '', el('span', {}, formatDate(p.publishedAt))),
+      el('h3', {}, p.title),
+      p.excerpt ? el('p', {}, p.excerpt) : '',
+      el('span', { class: 'link-more' }, 'Đọc tiếp →')));
+}
 
 // Logo: ảnh logo nếu có, không thì ô vàng + tên shop
 function logoNode(dark) {
@@ -330,7 +346,8 @@ function renderHeader() {
       el('div', { class: 'nav-drop-menu' },
         CATEGORIES.map((c) =>
           el('a', { href: `/san-pham.html?cat=${c.id}`, class: current === c.id ? 'active' : '' },
-            el('span', { class: 'nav-emoji', 'aria-hidden': 'true' }, c.emoji || ''), c.name))))
+            el('span', { class: 'nav-emoji', 'aria-hidden': 'true' }, c.emoji || ''), c.name)))),
+    blogOn() ? el('a', { href: '/blog.html', class: /blog|bai-viet/.test(currentPath()) ? 'active' : '' }, blogTitle()) : ''
   );
 
   const search = el(
@@ -502,6 +519,7 @@ function renderFooter() {
           {},
           el('h4', {}, 'Hỗ trợ'),
           el('a', { href: '/tra-cuu.html' }, 'Tra cứu đơn hàng'),
+          blogOn() ? el('a', { href: '/blog.html' }, blogTitle()) : '',
           (SITE.pages || []).filter((pg) => pg.footer).map((pg) => el('a', { href: pageUrl(pg.slug) }, pg.title))
         ),
         el(

@@ -77,6 +77,19 @@ Vào **`/admin.html`** → tab **⚙️ Cài đặt web**. Sửa xong bấm **L�
 Cài đặt lưu ở `DATA_DIR/site.json`. Chưa lưu lần nào thì web dùng nội dung mẫu trong `data/site.json`
 và tên shop / hotline / phí ship từ biến trên Railway.
 
+## Viết blog (SEO nội dung)
+
+Vào trang quản lý → tab **📝 Blog**:
+
+- **+ Viết bài mới**: tiêu đề, mô tả ngắn, từ khóa chính, chủ đề, ảnh bìa, nội dung (có thanh công cụ như trang thông tin), gắn sản phẩm.
+- Bên phải có **bảng Kiểm tra SEO** chấm điểm bài theo 12 tiêu chí.
+- **Lưu nháp** để viết tiếp sau, **Đăng bài** để hiện lên web. Bài đăng tự có trong sơ đồ web cho Google.
+- Bài đã đăng hiện ở: menu (mục blog), trang chủ (mục "Bài viết mới"), trang sản phẩm được gắn (mục "Bài viết liên quan").
+- Có sẵn **3 bài mẫu ở dạng nháp**. Đọc lại, sửa cho đúng hàng thật rồi đăng.
+- Danh sách 30 chủ đề gợi ý: [huong-dan/ke-hoach-noi-dung.md](huong-dan/ke-hoach-noi-dung.md).
+
+Đoạn **Giới thiệu (SEO)** cho từng dòng sản phẩm và danh mục: ⚙️ Cài đặt web → Dòng sản phẩm / Danh mục → bấm "Đoạn giới thiệu (SEO)". Đoạn này hiện ở cuối trang danh mục và dùng làm mô tả trên Google.
+
 ## SEO và mã quảng cáo
 
 Vào **`/admin.html`** → **⚙️ Cài đặt web** → **📈 SEO & Quảng cáo**:
