@@ -71,8 +71,14 @@ Cài SePay:
 > npm run gia-lap-thanh-toan DHxxxxxxxx
 > ```
 
-## Đưa web lên mạng
+## Đưa web lên mạng (Railway)
 
-Có thể dùng Render.com hoặc Railway.app: kết nối repo GitHub, lệnh chạy `npm start`, rồi khai báo các biến trong `.env` ở phần Environment của dịch vụ.
+1. Đăng ký railway.com bằng tài khoản GitHub.
+2. **New Project → Deploy from GitHub repo** → chọn `shopee-server` (nhánh chứa code này).
+3. Vào service vừa tạo → **Variables**: thêm các biến giống file `.env` (SHOP_NAME, HOTLINE, ZALO, ADMIN_PASSWORD, BANK_ID, BANK_ACCOUNT_NO, BANK_ACCOUNT_NAME, SEPAY_API_KEY...) và `DATA_DIR=/data`.
+4. Chuột phải vào service → **Attach Volume**, mount path: `/data` (để đơn hàng không bị mất).
+5. **Settings → Networking → Generate Domain** để có link dạng `ten-shop.up.railway.app`, hoặc **Custom Domain** để gắn tên miền riêng.
+6. Vào SePay tạo webhook: `https://ten-mien-cua-ban/api/webhooks/sepay`.
 
-Lưu ý: đơn hàng lưu trong file `data/orders.json`. Một số dịch vụ miễn phí sẽ xóa file khi khởi động lại, nên khi bán thật hãy dùng gói có ổ đĩa lưu trữ (persistent disk) hoặc nâng cấp lên cơ sở dữ liệu.
+Lưu ý: khi dùng ổ đĩa riêng, danh sách sản phẩm đang chạy nằm ở `/data/products.json`.
+Sửa `data/products.json` trong code chỉ có tác dụng với ổ đĩa mới (lần đầu chạy).

@@ -15,9 +15,18 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // ---- Nơi lưu dữ liệu (file JSON, đơn giản cho người mới) ----
-const DATA_DIR = path.join(__dirname, 'data');
+// Trên máy: thư mục "data". Khi đưa lên mạng: đặt DATA_DIR trỏ vào ổ đĩa lưu trữ
+// (volume) để đơn hàng không bị mất mỗi lần cập nhật code hay khởi động lại.
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+
+// Lần đầu chạy với ổ đĩa mới (trống): chép danh sách sản phẩm mẫu sang
+fs.mkdirSync(DATA_DIR, { recursive: true });
+if (!fs.existsSync(PRODUCTS_FILE)) {
+  fs.copyFileSync(path.join(__dirname, 'data', 'products.json'), PRODUCTS_FILE);
+  console.log(`📦 Đã tạo ${PRODUCTS_FILE} từ dữ liệu mẫu`);
+}
 
 // ---- Cấu hình cửa hàng lấy từ .env ----
 const SHOP = {
