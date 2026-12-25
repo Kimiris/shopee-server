@@ -22,6 +22,7 @@
 
   <main class="container" style="padding:28px 20px 64px" id="main"></main>
 
+  <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
   <script>
     // Mật khẩu chỉ lưu tạm trong tab này, đóng tab là phải nhập lại
@@ -115,7 +116,7 @@
                     el('td', {}, el('b', {}, o.customer.name), el('div', {}, el('a', { href: `tel:${o.customer.phone}` }, o.customer.phone)),
                       el('div', { style: 'color:var(--muted);font-size:13px;max-width:220px' }, o.customer.address),
                       o.customer.note ? el('div', { style: 'font-size:12px;color:var(--orange-dark)' }, '📝 ' + o.customer.note) : ''),
-                    el('td', {}, ...o.items.map((i) => el('div', {}, `${i.name} (${i.size}) × ${i.qty}`))),
+                    el('td', {}, ...o.items.map((i) => el('div', {}, `${i.name}${variantLabel(i) ? ` (${variantLabel(i)})` : ''} × ${i.qty}`))),
                     el('td', {}, el('b', {}, formatVND(o.total))),
                     el('td', {},
                       el('div', { style: 'font-size:12px;margin-bottom:4px' }, o.paymentMethod === 'cod' ? '💵 COD' : '📱 QR'),
@@ -141,6 +142,13 @@
 
     function stockInput(p) {
       const cls = 'stock-input' + (p.stock <= 0 ? ' zero' : p.stock <= 5 ? ' low' : '');
+      // Tồn kho theo màu/size: chỉ xem tổng, sửa trong khung "Sửa"
+      if (p.stockBy) {
+        const outCount = Object.values(p.stockBy).filter((n) => n <= 0).length;
+        return el('div', { class: 'stock-ro', title: 'Tồn kho theo từng màu/size. Bấm Sửa để đổi.' },
+          el('span', { class: cls }, p.stock),
+          el('small', {}, outCount ? `${outCount} phân loại hết` : 'theo phân loại'));
+      }
       return el('input', {
         class: cls, type: 'number', min: 0, value: p.stock, 'aria-label': `Tồn kho ${p.name}`,
         onchange: async (e) => {
@@ -195,7 +203,7 @@
         tableBox.replaceChildren(
           list.length
             ? el('table', { class: 'admin-table' },
-                el('thead', {}, el('tr', {}, ...['Sản phẩm', 'Danh mục', 'Giá', 'Size', 'Tồn kho', ''].map((h) => el('th', {}, h)))),
+                el('thead', {}, el('tr', {}, ...['Sản phẩm', 'Danh mục', 'Giá', 'Phân loại', 'Tồn kho', ''].map((h) => el('th', {}, h)))),
                 el('tbody', {}, ...list.map((p) =>
                   el('tr', {},
                     el('td', {}, el('div', { class: 'prod-cell' },
@@ -210,7 +218,11 @@
                     el('td', {}, catName(p.category)),
                     el('td', {}, el('b', { style: 'color:var(--orange)' }, formatVND(p.price)),
                       p.oldPrice ? el('div', { class: 'price-old', style: 'font-size:12px' }, formatVND(p.oldPrice)) : ''),
-                    el('td', { style: 'max-width:160px;font-size:13px' }, p.sizes.join(', ')),
+                    el('td', { style: 'max-width:180px;font-size:13px' },
+                      p.colors?.length ? el('div', { class: 'card-colors', title: p.colors.map((c) => c.name).join(', ') },
+                        ...p.colors.slice(0, 8).map((c) => el('span', { class: 'dot', style: `background:${c.hex}` })),
+                        p.colors.length > 8 ? el('small', {}, `+${p.colors.length - 8}`) : '') : '',
+                      (p.sizes || []).join(', ') || (p.colors?.length ? '' : el('span', { style: 'color:var(--muted)' }, '—'))),
                     el('td', {}, stockInput(p)),
                     el('td', {}, el('div', { class: 'row-actions' },
                       el('a', { class: 'btn btn-outline btn-sm', href: `/product.html?id=${p.id}`, target: '_blank' }, 'Xem'),
@@ -273,6 +285,12 @@
         ? { ...p, activities: [...(p.activities || [])], images: p.images?.length ? [...p.images] : p.image ? [p.image] : [] }
         : { name: '', category: CATEGORIES[0].id, activities: [], price: '', oldPrice: '', stock: 10, sizes: [], isNew: true, bestseller: false, emoji: '📦', color: '#f2f2f0', description: '', images: [] };
       const MAX_IMAGES = 10;
+      d.colors = (p?.colors || []).map((c) => ({ ...c }));
+      d.variantStock = Boolean(p?.stockBy);
+      d.stockBy = { ...(p?.stockBy || {}) };
+      d.sizesText = (d.sizes || []).join(', ');
+      const getSizes = () => [...new Set(String(d.sizesText).split(',').map((x) => x.trim()).filter(Boolean))];
+      const getColorNames = () => [...new Set(d.colors.map((c) => c.name.trim()).filter(Boolean))];
 
       const errBox = el('div', { class: 'error', hidden: true });
       const fileInput = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
@@ -300,6 +318,8 @@
             onclick: () => { d.images.splice(i, 1); drawImage(); } }, '✕')
         )));
         thumbs.hidden = !d.images.length;
+        d.colors.forEach((c) => { if (c.image && !d.images.includes(c.image)) delete c.image; });
+        drawColors();
       }
 
       async function handleFiles(files) {
@@ -337,6 +357,114 @@
       const colorInput = el('input', { type: 'color', value: d.color, style: 'width:100%;height:46px;border-radius:10px;border:1.5px solid var(--line);padding:4px',
         oninput: (e) => { d.color = e.target.value; drawImage(); } });
 
+      // ---------- Phân loại hàng: màu sắc + size + tồn kho từng phân loại ----------
+      const COLOR_PRESETS = [['Đen', '#121417'], ['Trắng', '#ffffff'], ['Xám', '#9aa0a6'], ['Xanh navy', '#1f2a44'],
+        ['Xanh dương', '#1f6fe0'], ['Xanh rêu', '#556b2f'], ['Đỏ', '#d93025'], ['Cam', '#ff6b1a'], ['Vàng', '#ffc21a'], ['Be', '#d8c3a5']];
+      const SIZE_PRESETS = [['S → XL', 'S, M, L, XL'], ['XS → XXL', 'XS, S, M, L, XL, XXL'], ['Giày 38 → 44', '38, 39, 40, 41, 42, 43, 44'], ['Freesize', 'Freesize']];
+      const colorRows = el('div', { class: 'color-rows' });
+      const colorPresets = el('div', { class: 'preset-row' });
+      const stockInputEl = input('stock', { type: 'number', min: 0, inputmode: 'numeric' });
+      const stockHint = el('small');
+      const gridBox = el('div');
+      const variantToggleInput = el('input', { type: 'checkbox', checked: d.variantStock,
+        onchange: (e) => { d.variantStock = e.target.checked; drawGrid(); } });
+      const variantToggle = el('label', { class: 'check' }, variantToggleInput, 'Nhập tồn kho riêng cho từng màu / size');
+
+      function renameColor(c, name) {
+        const old = c.name.trim();
+        c.name = name;
+        const now = name.trim();
+        if (old && now && old !== now) {
+          for (const k of Object.keys(d.stockBy)) {
+            const [cc, ss] = k.split('|');
+            if (cc === old) { d.stockBy[variantKey(now, ss)] = d.stockBy[k]; delete d.stockBy[k]; }
+          }
+        }
+        drawPresets();
+        drawGrid();
+      }
+      function addColor(name = '', hex = '#cccccc') {
+        d.colors.push({ name, hex });
+        drawColors();
+        if (!name) colorRows.lastChild?.querySelector('input:not([type=color])')?.focus();
+      }
+      function drawPresets() {
+        const have = new Set(d.colors.map((c) => c.name.trim().toLowerCase()));
+        colorPresets.replaceChildren(
+          el('button', { type: 'button', class: 'preset preset-add', onclick: () => addColor() }, '+ Thêm màu'),
+          ...COLOR_PRESETS.filter(([n]) => !have.has(n.toLowerCase())).map(([n, h]) =>
+            el('button', { type: 'button', class: 'preset', title: `Thêm màu ${n}`, onclick: () => addColor(n, h) },
+              el('span', { class: 'dot', style: `background:${h}` }), n)));
+      }
+      function drawColors() {
+        colorRows.replaceChildren(...d.colors.map((c, i) => {
+          const preview = el('span', { class: 'color-img' }, c.image ? el('img', { src: c.image, alt: '' }) : '');
+          return el('div', { class: 'color-row' },
+            el('input', { type: 'color', value: c.hex || '#cccccc', 'aria-label': 'Chọn màu', title: 'Bấm để chọn màu',
+              oninput: (e) => { c.hex = e.target.value; drawGrid(); } }),
+            el('input', { value: c.name, maxlength: 30, placeholder: 'Tên màu, ví dụ: Đen', 'aria-label': 'Tên màu',
+              oninput: (e) => renameColor(c, e.target.value) }),
+            d.images.length ? el('select', { 'aria-label': 'Ảnh của màu này', title: 'Khách chọn màu này sẽ thấy ảnh này',
+              onchange: (e) => { if (e.target.value) c.image = e.target.value; else delete c.image; drawColors(); } },
+              el('option', { value: '' }, 'Không gắn ảnh'),
+              ...d.images.map((src, j) => el('option', { value: src, selected: c.image === src }, `Ảnh ${j + 1}${j === 0 ? ' (chính)' : ''}`))) : '',
+            d.images.length ? preview : '',
+            el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Bỏ màu này', title: 'Bỏ màu này',
+              onclick: () => { d.colors.splice(i, 1); drawColors(); } }, '✕'));
+        }));
+        drawPresets();
+        drawGrid();
+      }
+      function drawGrid() {
+        const names = getColorNames();
+        const sizes = getSizes();
+        const any = names.length > 0 || sizes.length > 0;
+        variantToggle.hidden = !any;
+        const on = d.variantStock && any;
+        stockInputEl.disabled = on;
+        stockHint.textContent = on ? 'Tự cộng từ bảng tồn kho theo phân loại' : '';
+        if (!on) { gridBox.replaceChildren(); return; }
+        const rows = names.length ? names : [''];
+        const cols = sizes.length ? sizes : [''];
+        const hexOf = (n) => (d.colors.find((c) => c.name.trim() === n) || {}).hex || '#ccc';
+        const sumEl = el('b');
+        const update = () => {
+          let t = 0;
+          for (const c of rows) for (const z of cols) t += Math.max(0, parseInt(d.stockBy[variantKey(c, z)], 10) || 0);
+          sumEl.textContent = t;
+          stockInputEl.value = t;
+          d.stock = t;
+        };
+        gridBox.replaceChildren(
+          el('div', { class: 'vgrid-wrap' }, el('table', { class: 'vgrid' },
+            el('thead', {}, el('tr', {},
+              el('th', {}, names.length && sizes.length ? 'Màu / Size' : names.length ? 'Màu' : ''),
+              ...cols.map((z) => el('th', {}, z || 'Số lượng')))),
+            el('tbody', {}, ...rows.map((c) => el('tr', {},
+              el('th', {}, c ? el('span', { class: 'vg-color' }, el('span', { class: 'dot', style: `background:${hexOf(c)}` }), c) : 'Số lượng'),
+              ...cols.map((z) => el('td', {}, el('input', {
+                type: 'number', min: 0, inputmode: 'numeric', placeholder: '0',
+                value: d.stockBy[variantKey(c, z)] ?? '', 'aria-label': `Tồn kho ${variantLabel({ color: c, size: z })}`,
+                oninput: (e) => { d.stockBy[variantKey(c, z)] = e.target.value; update(); },
+              })))))))),
+          el('div', { class: 'vgrid-foot' }, 'Tổng tồn kho: ', sumEl, ' · Ô để trống = 0 (hết hàng)'));
+        update();
+      }
+
+      const sizeInput = el('input', { value: d.sizesText, placeholder: 'Ví dụ: S, M, L hoặc 39, 40, 41',
+        oninput: (e) => { d.sizesText = e.target.value; drawGrid(); } });
+      const sizePresets = el('div', { class: 'preset-row' }, ...SIZE_PRESETS.map(([label, val]) =>
+        el('button', { type: 'button', class: 'preset', onclick: () => { sizeInput.value = val; d.sizesText = val; drawGrid(); } }, label)));
+
+      const variantPanel = el('div', { class: 'variant-panel' },
+        el('div', { class: 'variant-title' }, 'Phân loại hàng', el('small', {}, 'Không bắt buộc. Khách sẽ chọn màu / size khi mua.')),
+        el('div', { class: 'field' }, el('label', {}, 'Màu sắc'), colorRows, colorPresets,
+          el('small', {}, 'Gắn ảnh cho màu: khách bấm chọn màu nào thì ảnh màu đó hiện lên.')),
+        el('div', { class: 'field' }, el('label', {}, 'Size'), sizeInput, sizePresets,
+          el('small', {}, 'Cách nhau bằng dấu phẩy. Để trống nếu sản phẩm không có size.')),
+        variantToggle,
+        gridBox);
+
       const form = el('form', {
         class: 'modal', novalidate: true,
         onsubmit: async (e) => {
@@ -348,7 +476,10 @@
             price: Number(d.price),
             oldPrice: d.oldPrice === '' || d.oldPrice == null ? null : Number(d.oldPrice),
             stock: Number(d.stock),
-            sizes: String(d.sizesText ?? d.sizes.join(', ')).split(',').map((x) => x.trim()).filter(Boolean),
+            sizes: getSizes(),
+            colors: d.colors.map((c) => ({ name: c.name.trim(), hex: c.hex, image: c.image })).filter((c) => c.name),
+            variantStock: d.variantStock,
+            stockBy: d.variantStock ? d.stockBy : undefined,
           };
           delete body.sizesText;
           delete body.image;
@@ -387,11 +518,11 @@
             el('div', { class: 'two' },
               field('Danh mục *', el('select', { onchange: (e) => { d.category = e.target.value; } },
                 ...CATEGORIES.map((c) => el('option', { value: c.id, selected: c.id === d.category }, c.name)))),
-              field('Tồn kho *', input('stock', { type: 'number', min: 0, inputmode: 'numeric' }))),
+              field('Tồn kho *', stockInputEl, stockHint)),
             el('div', { class: 'two' },
               field('Giá bán (đ) *', input('price', { type: 'number', min: 1000, step: 1000, inputmode: 'numeric', placeholder: '1890000' })),
               field('Giá gốc (đ)', input('oldPrice', { type: 'number', min: 0, step: 1000, inputmode: 'numeric', placeholder: 'Để trống nếu không giảm' }), 'Cao hơn giá bán thì hiện nhãn giảm giá')),
-            field('Size *', el('input', { value: d.sizes.join(', '), placeholder: '39, 40, 41, 42 hoặc S, M, L hoặc Freesize', oninput: (e) => { d.sizesText = e.target.value; } }), 'Cách nhau bằng dấu phẩy'),
+            variantPanel,
             field('Hoạt động', el('div', { class: 'checks' },
               ...ACTIVITIES.map((a) => el('label', { class: 'check' },
                 el('input', { type: 'checkbox', checked: d.activities.includes(a.id),

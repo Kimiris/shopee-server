@@ -12,7 +12,15 @@
     "color": "#e6efe2",
     "sizes": ["39", "40", "41", "42", "43", "44"],
     "stock": 25,
-    "description": "Đế gai sâu 5mm bám tốt trên đá ướt và đường đất. Mũi giày chống va đập, upper lưới thoáng khí, nhanh khô khi lội suối."
+    "description": "Đế gai sâu 5mm bám tốt trên đá ướt và đường đất. Mũi giày chống va đập, upper lưới thoáng khí, nhanh khô khi lội suối.",
+    "colors": [
+      { "name": "Đen", "hex": "#121417" },
+      { "name": "Cam", "hex": "#ff6b1a" }
+    ],
+    "stockBy": {
+      "Đen|39": 2, "Đen|40": 3, "Đen|41": 5, "Đen|42": 4, "Đen|43": 2, "Đen|44": 1,
+      "Cam|39": 1, "Cam|40": 2, "Cam|41": 0, "Cam|42": 3, "Cam|43": 2, "Cam|44": 0
+    }
   },
   {
     "id": "giay-trekking-cao-co",
@@ -79,7 +87,12 @@
     "color": "#f2efe0",
     "sizes": ["S", "M", "L", "XL"],
     "stock": 45,
-    "description": "Vải lưới 95g/m², khô nhanh gấp đôi cotton, đường may phẳng chống cọ xát khi chạy đường dài."
+    "description": "Vải lưới 95g/m², khô nhanh gấp đôi cotton, đường may phẳng chống cọ xát khi chạy đường dài.",
+    "colors": [
+      { "name": "Xanh dương", "hex": "#1f6fe0" },
+      { "name": "Đen", "hex": "#121417" },
+      { "name": "Vàng", "hex": "#ffc21a" }
+    ]
   },
   {
     "id": "quan-trekking-2in1",

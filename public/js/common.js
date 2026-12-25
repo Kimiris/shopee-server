@@ -76,6 +76,7 @@ const productImages = (p) => (p.images && p.images.length ? p.images : p.image ?
 function productGallery(p) {
   const imgs = productImages(p);
   const frame = el('div', { class: 'pdp-img', style: `background:${p.color}` }, productVisual(p));
+  frame.showImage = () => {};
   if (imgs.length < 2) return frame;
   let cur = 0;
   const mainImg = frame.querySelector('img');
@@ -104,6 +105,7 @@ function productGallery(p) {
     el('button', { type: 'button', class: 'gallery-nav next', 'aria-label': 'Ảnh sau', onclick: () => show(cur + 1) }, '›'),
     count);
   const wrap = el('div', { class: 'pdp-media' }, frame, strip);
+  wrap.showImage = (src) => { const i = imgs.indexOf(src); if (i >= 0) show(i); };
   show(0);
   return wrap;
 }
@@ -124,17 +126,22 @@ const Cart = {
     updateCartBadge();
     renderDrawer();
   },
-  add(id, size, qty = 1) {
+  // Mỗi dòng giỏ hàng = 1 sản phẩm + 1 màu + 1 size
+  same(a, b) {
+    return a.id === b.id && (a.color || '') === (b.color || '') && (a.size || '') === (b.size || '');
+  },
+  add(id, color, size, qty = 1) {
     const items = Cart.get();
-    const found = items.find((i) => i.id === id && i.size === size);
+    const line = { id, color: color || '', size: size || '' };
+    const found = items.find((i) => Cart.same(i, line));
     if (found) found.qty = Math.min(found.qty + qty, 20);
-    else items.push({ id, size, qty });
+    else items.push({ ...line, qty });
     Cart.save(items);
   },
-  setQty(id, size, qty) {
+  setQty(line, qty) {
     let items = Cart.get();
-    if (qty <= 0) items = items.filter((i) => !(i.id === id && i.size === size));
-    else items.find((i) => i.id === id && i.size === size).qty = Math.min(qty, 20);
+    if (qty <= 0) items = items.filter((i) => !Cart.same(i, line));
+    else items.find((i) => Cart.same(i, line)).qty = Math.min(qty, 20);
     Cart.save(items);
   },
   clear() {
@@ -147,6 +154,9 @@ const Cart = {
   lines() {
     return Cart.get()
       .map((i) => ({ ...i, product: findProduct(i.id) }))
+      .map((l) => (l.product && l.product.colors && l.product.colors.length
+        ? { ...l, thumbProduct: { ...l.product, image: (findColor(l.product, l.color) || {}).image || l.product.image } }
+        : l))
       .filter((l) => l.product);
   },
   subtotal() {
@@ -278,19 +288,19 @@ function renderDrawer() {
         el(
           'div',
           { class: 'line-item' },
-          el('a', { href: `/product.html?id=${l.id}`, class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.product)),
+          el('a', { href: `/product.html?id=${l.id}`, class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product)),
           el(
             'div',
             { class: 'line-info' },
             el('b', {}, l.product.name),
-            el('small', {}, `Size: ${l.size}`),
+            el('small', {}, variantLabel(l)),
             el(
               'div',
               { class: 'line-row' },
-              qtyControl(l.qty, (q) => Cart.setQty(l.id, l.size, q)),
+              qtyControl(l.qty, (q) => Cart.setQty(l, q)),
               el('b', {}, formatVND(l.product.price * l.qty))
             ),
-            el('button', { class: 'remove', onclick: () => Cart.setQty(l.id, l.size, 0) }, 'Xóa')
+            el('button', { class: 'remove', onclick: () => Cart.setQty(l, 0) }, 'Xóa')
           )
         )
       )
@@ -416,11 +426,15 @@ function productCard(p) {
         p.bestseller ? el('span', { class: 'tag tag-hot' }, 'Bán chạy') : ''
       )
     ),
-      out ? '' : el('a', { href: url, class: 'btn btn-dark card-quick' }, 'Chọn size & mua')
+      out ? '' : el('a', { href: url, class: 'btn btn-dark card-quick' },
+        p.colors && p.colors.length ? 'Chọn phân loại & mua' : p.sizes && p.sizes.length ? 'Chọn size & mua' : 'Xem & mua')
     ),
     el(
       'div',
       { class: 'card-body' },
+      p.colors && p.colors.length ? el('div', { class: 'card-colors', title: p.colors.map((c) => c.name).join(', ') },
+        ...p.colors.slice(0, 6).map((c) => el('span', { class: 'dot', style: `background:${c.hex}` })),
+        p.colors.length > 6 ? el('small', {}, `+${p.colors.length - 6}`) : '') : '',
       el('a', { href: url }, el('h3', { class: 'card-name' }, p.name)),
       el(
         'div',

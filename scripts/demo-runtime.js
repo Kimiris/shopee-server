@@ -96,13 +96,18 @@ api = async function (url, options = {}) {
     const products = demoProducts();
     const items = (body.items || []).map((it) => {
       const p = products.find((x) => x.id === it.id) || fail('Có sản phẩm không còn tồn tại.');
-      if (!p.sizes.includes(it.size)) fail(`Chọn size cho "${p.name}".`);
-      return { id: p.id, name: p.name, size: it.size, qty: it.qty, price: p.price };
+      const color = String(it.color || ''), size = String(it.size || '');
+      const bad = checkVariant(p, color, size);
+      if (bad) fail(bad);
+      const line = { id: p.id, name: p.name, size, qty: it.qty, price: p.price };
+      if (color) line.color = color;
+      return line;
     });
     if (!items.length) fail('Giỏ hàng đang trống.');
     for (const p of products) {
-      const need = items.filter((i) => i.id === p.id).reduce((s, i) => s + i.qty, 0);
-      if (need > p.stock) fail(`"${p.name}" chỉ còn ${p.stock} sản phẩm.`);
+      const lines = items.filter((i) => i.id === p.id);
+      const bad = lines.length && checkStock(p, lines);
+      if (bad) fail(bad);
     }
     const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
     const shippingFee = subtotal >= DEMO_CONFIG.freeShipFrom ? 0 : DEMO_CONFIG.shippingFee;
@@ -115,7 +120,7 @@ api = async function (url, options = {}) {
       paymentStatus: 'chua_thanh_toan', status: 'moi', transactions: [],
     });
     demoSave(DEMO_ORDERS_KEY, orders);
-    for (const i of items) products.find((p) => p.id === i.id).stock -= i.qty;
+    for (const i of items) applyStock(products.find((p) => p.id === i.id), i, -1);
     demoSaveProducts(products);
     return { code };
   }
@@ -141,15 +146,18 @@ api = async function (url, options = {}) {
       const name = String(b.name || '').trim();
       if (name.length < 2) fail('Tên sản phẩm cần từ 2 đến 120 ký tự.');
       if (!(Number.isInteger(b.price) && b.price >= 1000)) fail('Giá bán phải là số nguyên từ 1000 trở lên.');
-      if (!(Number.isInteger(b.stock) && b.stock >= 0)) fail('Tồn kho phải là số nguyên từ 0 trở lên.');
-      if (!b.sizes || !b.sizes.length) fail('Nhập ít nhất 1 size (sản phẩm không có size thì ghi "Freesize").');
+      const imgs = Array.isArray(b.images) ? b.images.slice(0, 10) : b.image ? [b.image] : [];
+      const v = cleanVariants(b, imgs, fail);
+      if (!v.stockBy && !(Number.isInteger(b.stock) && b.stock >= 0)) fail('Tồn kho phải là số nguyên từ 0 trở lên.');
       const p = {
-        name, category: b.category, activities: b.activities || [], price: b.price, stock: b.stock, sizes: b.sizes,
+        name, category: b.category, activities: b.activities || [], price: b.price,
+        stock: v.stockBy ? v.stock : b.stock, sizes: v.sizes,
         isNew: !!b.isNew, bestseller: !!b.bestseller, emoji: b.emoji || '📦', color: b.color || '#f2f2f0',
         description: String(b.description || '').trim(),
       };
       if (b.oldPrice > b.price) p.oldPrice = b.oldPrice;
-      const imgs = Array.isArray(b.images) ? b.images.slice(0, 10) : b.image ? [b.image] : [];
+      if (v.colors.length) p.colors = v.colors;
+      if (v.stockBy) p.stockBy = v.stockBy;
       if (imgs.length) { p.image = imgs[0]; p.images = imgs; }
       return p;
     };
@@ -164,6 +172,7 @@ api = async function (url, options = {}) {
     }
     if ((m = url.match(/^\/api\/admin\/products\/([^/]+)\/stock$/)) && method === 'PATCH') {
       const p = products.find((x) => x.id === m[1]) || fail('Không tìm thấy sản phẩm');
+      if (p.stockBy) fail('Sản phẩm này nhập tồn kho theo từng màu/size, bấm "Sửa" để đổi.');
       p.stock = body.stock;
       demoSaveProducts(products);
       return p;
