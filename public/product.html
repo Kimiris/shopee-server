@@ -67,7 +67,7 @@
 
       box.replaceChildren(
         el('div', { class: 'pdp' },
-          el('div', { class: 'pdp-img', style: `background:${p.color}` }, productVisual(p)),
+          productGallery(p),
           el('div', {},
             el('h1', {}, p.name),
             el('div', { class: 'price' },
