@@ -33,6 +33,7 @@
         return;
       }
       document.title = p.name;
+      track('view', { items: [trackItem(p)] });
       const cat = CATEGORIES.find((c) => c.id === p.category);
       document.getElementById('crumb').replaceChildren(
         el('a', { href: '/' }, 'Trang chủ'), ' / ',
@@ -96,6 +97,7 @@
         const inCart = Cart.get().filter((i) => Cart.same(i, { id: p.id, color: color || '', size: size || '' })).reduce((a, i) => a + i.qty, 0);
         if (inCart + qty > left()) { toast(`Chỉ còn ${left()} sản phẩm, giỏ hàng đã có ${inCart}`); return false; }
         Cart.add(p.id, color, size, qty);
+        track('add', { items: [trackItem(p, qty, variantLabel({ color, size }))] });
         return true;
       }
 

@@ -77,6 +77,24 @@ Vào **`/admin.html`** → tab **⚙️ Cài đặt web**. Sửa xong bấm **L�
 Cài đặt lưu ở `DATA_DIR/site.json`. Chưa lưu lần nào thì web dùng nội dung mẫu trong `data/site.json`
 và tên shop / hotline / phí ship từ biến trên Railway.
 
+## SEO và mã quảng cáo
+
+Vào **`/admin.html`** → **⚙️ Cài đặt web** → **📈 SEO & Quảng cáo**:
+
+- **Tiêu đề, mô tả trang chủ, ảnh chia sẻ**: đây là nội dung hiện trên Google và khi chia sẻ link lên Facebook/Zalo.
+  Trang sản phẩm, danh mục và trang thông tin tự lấy tên, mô tả và ảnh của chính nó.
+- **Mã theo dõi**: Meta Pixel, Google Analytics 4, Google Ads (kèm nhãn chuyển đổi), TikTok Pixel,
+  cùng mã xác minh của Google Search Console và Facebook.
+  Web tự gửi các sự kiện: xem sản phẩm, thêm vào giỏ, bắt đầu thanh toán, đặt hàng (kèm giá trị đơn và mã đơn).
+- **Link tự động**:
+  - `/sitemap.xml`: sơ đồ web, nộp vào Google Search Console.
+  - `/feed.xml`: danh mục sản phẩm cho Facebook Catalog và Google Merchant Center.
+  - `/robots.txt`
+
+Server điền sẵn tiêu đề, mô tả, ảnh và dữ liệu sản phẩm (giá, còn hàng) vào trang trước khi gửi đi (file `seo.js`).
+Nhờ vậy Google và Facebook đọc được nội dung ngay.
+Nếu link trong sitemap không đúng tên miền, thêm biến `SITE_URL=https://tenmien.vn` trên Railway.
+
 ## Thanh toán QR tự động hoạt động thế nào?
 
 1. Khách chọn "Chuyển khoản QR" → web tạo mã VietQR có sẵn **số tiền** và **nội dung = mã đơn** (ví dụ `DH7K2M9QXA`).

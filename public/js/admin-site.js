@@ -24,6 +24,7 @@ const SITE_SECTIONS = [
   ['pages', '📄', 'Trang thông tin'],
   ['shipping', '🚚', 'Phí vận chuyển'],
   ['footer', '⬇️', 'Chân trang'],
+  ['seo', '📈', 'SEO & Quảng cáo'],
 ];
 
 const cloneSite = (x) => JSON.parse(JSON.stringify(x));
@@ -107,7 +108,7 @@ async function renderSiteSettings(main, deps) {
         e.target.value = '';
         if (!f) return;
         draw('Đang tải…');
-        try { obj[key] = await uploadImage(f, opts.max || 1600); markDirty(); } catch (er) { toast(er.message); }
+        try { obj[key] = await uploadImage(f, opts.max || 1600); markDirty(); opts.after?.(); } catch (er) { toast(er.message); }
         draw();
       },
     });
@@ -118,7 +119,7 @@ async function renderSiteSettings(main, deps) {
           onclick: () => input.click(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } } },
           msg ? el('span', {}, msg) : has ? el('img', { src: obj[key], alt: '' }) : el('span', {}, opts.shape === 'mini' ? '＋ Ảnh' : '＋ Chọn ảnh')),
         has && !msg ? el('button', { type: 'button', class: 'img-field-del', title: 'Bỏ ảnh', 'aria-label': 'Bỏ ảnh',
-          onclick: () => { obj[key] = ''; markDirty(); draw(); } }, '✕') : '',
+          onclick: () => { obj[key] = ''; markDirty(); draw(); opts.after?.(); } }, '✕') : '',
         input);
     }
     draw();
@@ -272,6 +273,7 @@ async function renderSiteSettings(main, deps) {
         el('p', { class: 'muted' }, 'Thông tin tài khoản ngân hàng nhận tiền QR vẫn đặt trong Railway → Variables (để giữ an toàn).'),
       ];
     },
+    seo: () => seoSection(),
     footer: () => [
       el('h2', {}, 'Chân trang'),
       F('Giới thiệu ngắn', txt(S.footer, 'about', { rows: 3, maxlength: 300 })),
@@ -282,6 +284,88 @@ async function renderSiteSettings(main, deps) {
       el('p', { class: 'muted' }, 'Các link trong cột "Hỗ trợ" lấy từ mục Trang thông tin (trang nào tích "Hiện ở chân trang").'),
     ],
   };
+
+  // ---------- SEO & mã quảng cáo ----------
+  function seoSection() {
+    S.seo = S.seo || { title: '', description: '', image: '' };
+    S.tracking = S.tracking || {};
+    const T = S.tracking;
+    const host = location.host;
+    const defTitle = () => `${S.brand.name}${S.brand.slogan ? ' – ' + S.brand.slogan : ''}`;
+    const gTitle = el('div', { class: 'g-title' });
+    const gDesc = el('div', { class: 'g-desc' });
+    const fbImg = el('div', { class: 'fb-img' });
+    const fbTitle = el('b');
+    const fbDesc = el('small');
+    const cTitle = el('small', { class: 'counter' });
+    const cDesc = el('small', { class: 'counter' });
+    const count = (node, n, good) => { node.textContent = `${n}/${good} ký tự`; node.classList.toggle('over', n > good); };
+    function preview() {
+      const t = S.seo.title || defTitle();
+      const d = S.seo.description || S.hero.subtitle || '';
+      gTitle.textContent = t.length > 60 ? t.slice(0, 59) + '…' : t;
+      gDesc.textContent = d.length > 160 ? d.slice(0, 159) + '…' : d;
+      fbTitle.textContent = t;
+      fbDesc.textContent = d;
+      const img = S.seo.image || S.hero.image || S.brand.logo;
+      fbImg.replaceChildren(img ? el('img', { src: img, alt: '' }) : el('span', {}, 'Chưa có ảnh chia sẻ'));
+      count(cTitle, (S.seo.title || '').length, 60);
+      count(cDesc, (S.seo.description || '').length, 160);
+    }
+    const imgBox = imageBox(S.seo, 'image', { shape: 'wide', max: 1200, after: () => preview() });
+    preview();
+
+    const copyLink = (label, url, hint) => el('div', { class: 'copy-row' },
+      el('div', {}, el('b', {}, label), el('small', {}, hint)),
+      el('code', {}, url),
+      el('button', { type: 'button', class: 'btn btn-outline btn-sm',
+        onclick: async () => { try { await navigator.clipboard.writeText(url); toast('Đã chép link'); } catch { toast(url); } } }, 'Chép'));
+    const codeField = (label, key, placeholder, hint) =>
+      F(label, txt(T, key, { placeholder, spellcheck: 'false', autocomplete: 'off' }), hint);
+    const origin = location.origin;
+
+    return [
+      el('h2', {}, 'SEO & Quảng cáo'),
+      el('h3', {}, 'Hiển thị trên Google và khi chia sẻ link'),
+      el('p', { class: 'muted' }, 'Đây là tiêu đề và mô tả của trang chủ. Trang sản phẩm, danh mục và trang thông tin tự lấy tên, mô tả, ảnh của chính nó.'),
+      F('Tiêu đề trang chủ', el('div', {}, txt(S.seo, 'title', { maxlength: 70, placeholder: defTitle(), after: preview }), cTitle),
+        'Nên dưới 60 ký tự, có từ khóa khách hay tìm. Ví dụ: Nomad X – Phụ kiện chạy bộ, trail, trekking'),
+      F('Mô tả trang chủ', el('div', {}, txt(S.seo, 'description', { rows: 3, maxlength: 200, after: preview }), cDesc),
+        'Nên 120–160 ký tự: bán gì, điểm mạnh (COD, đổi size, giao nhanh…).'),
+      F('Ảnh khi chia sẻ link (Facebook, Zalo…)', imgBox, 'Ảnh ngang 1200×630. Để trống thì dùng ảnh banner hoặc logo.'),
+      el('div', { class: 'two seo-previews' },
+        el('div', {}, el('div', { class: 'split-label' }, 'Trên Google'),
+          el('div', { class: 'g-card' }, el('div', { class: 'g-url' }, host), gTitle, gDesc)),
+        el('div', {}, el('div', { class: 'split-label' }, 'Khi chia sẻ lên Facebook / Zalo'),
+          el('div', { class: 'fb-card' }, fbImg, el('div', { class: 'fb-body' }, el('small', {}, host.toUpperCase()), fbTitle, fbDesc)))),
+
+      el('h3', {}, 'Mã theo dõi quảng cáo'),
+      el('p', { class: 'muted' }, 'Dán mã vào là web tự gửi các sự kiện: xem sản phẩm, thêm vào giỏ, bắt đầu thanh toán, đặt hàng (kèm giá trị đơn). Nhờ vậy Facebook / Google / TikTok biết quảng cáo nào ra đơn và tự tối ưu. Để trống ô nào thì không dùng ô đó.'),
+      el('div', { class: 'sub-card' }, el('b', {}, '📘 Facebook / Instagram'),
+        codeField('Mã Meta Pixel (Dataset ID)', 'metaPixel', 'Ví dụ: 123456789012345',
+          'Trình quản lý sự kiện (business.facebook.com/events_manager) → chọn Pixel → dãy số 15–16 chữ số.'),
+        codeField('Mã xác minh tên miền', 'facebookVerify', 'Dán cả thẻ <meta …> cũng được',
+          'Business Settings → Brand safety → Domains → Thêm tên miền → chọn "Meta-tag". Cần để chạy quảng cáo chuyển đổi.')),
+      el('div', { class: 'sub-card' }, el('b', {}, '🔎 Google'),
+        codeField('Mã Google Analytics 4', 'ga4', 'Ví dụ: G-AB12CD34EF',
+          'analytics.google.com → Quản trị → Luồng dữ liệu → Web → "Mã đo lường" bắt đầu bằng G-.'),
+        el('div', { class: 'two' },
+          codeField('Mã Google Ads', 'googleAds', 'Ví dụ: AW-123456789', 'Google Ads → Mục tiêu → Chuyển đổi → tạo chuyển đổi "Mua hàng" trên web → cài thủ công → lấy mã AW-…'),
+          codeField('Nhãn chuyển đổi mua hàng', 'googleAdsLabel', 'Ví dụ: AbC-D_efG-h12_34-567', 'Phần sau dấu / trong send_to: \'AW-123456789/NHÃN\'. Dán cả "AW-…/nhãn" cũng được.')),
+        codeField('Mã xác minh Google Search Console', 'googleVerify', 'Dán cả thẻ <meta …> cũng được',
+          'search.google.com/search-console → Thêm tài sản → Tiền tố URL → Thẻ HTML. Giúp web lên Google nhanh hơn.')),
+      el('div', { class: 'sub-card' }, el('b', {}, '🎵 TikTok'),
+        codeField('Mã TikTok Pixel', 'tiktokPixel', 'Ví dụ: C4ABCDEFGHIJ1234KLMN',
+          'ads.tiktok.com → Công cụ → Trình quản lý sự kiện → Web → Thiết lập thủ công → mã Pixel (chữ in hoa và số).')),
+
+      el('h3', {}, 'Link cho Google và Facebook'),
+      el('p', { class: 'muted' }, 'Các link này web tự cập nhật mỗi khi bạn thêm/sửa sản phẩm.'),
+      el('div', { class: 'copy-list' },
+        copyLink('Sơ đồ web (Sitemap)', `${origin}/sitemap.xml`, 'Dán vào Google Search Console → Sơ đồ trang web.'),
+        copyLink('Danh mục sản phẩm (Feed)', `${origin}/feed.xml`, 'Dùng cho Facebook Catalog (quảng cáo sản phẩm động) và Google Merchant Center (hiện sản phẩm trên Google Mua sắm).')),
+      el('p', { class: 'muted' }, 'Mẹo: sau khi lưu, mở developers.facebook.com/tools/debug và dán link web để Facebook cập nhật ảnh chia sẻ mới.'),
+    ];
+  }
 
   function perksEditor() {
     const wrap = el('div', { class: 'tax-list' });

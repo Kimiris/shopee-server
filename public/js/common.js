@@ -206,6 +206,42 @@ function productGallery(p) {
   return wrap;
 }
 
+// ---------------- Đo lường quảng cáo ----------------
+// Gửi sự kiện về Google Analytics / Google Ads, Meta Pixel, TikTok Pixel (nếu đã gắn mã
+// trong Cài đặt web → SEO & Quảng cáo). Chưa gắn mã thì không làm gì.
+// items: [{ id, name, price, qty }]
+function track(event, { items = [], value, orderCode } = {}) {
+  try {
+    const total = value != null ? value : items.reduce((a, i) => a + i.price * (i.qty || 1), 0);
+    const ids = items.map((i) => i.id);
+    const qty = items.reduce((a, i) => a + (i.qty || 1), 0);
+    const names = { view: ['view_item', 'ViewContent', 'ViewContent'], add: ['add_to_cart', 'AddToCart', 'AddToCart'],
+      checkout: ['begin_checkout', 'InitiateCheckout', 'InitiateCheckout'], purchase: ['purchase', 'Purchase', 'CompletePayment'] }[event];
+    if (!names) return;
+    if (window.gtag) {
+      window.gtag('event', names[0], {
+        currency: 'VND', value: total, ...(orderCode ? { transaction_id: orderCode } : {}),
+        items: items.map((i) => ({ item_id: i.id, item_name: i.name, price: i.price, quantity: i.qty || 1, ...(i.variant ? { item_variant: i.variant } : {}) })),
+      });
+      if (event === 'purchase' && window.ADS_PURCHASE)
+        window.gtag('event', 'conversion', { send_to: window.ADS_PURCHASE, value: total, currency: 'VND', transaction_id: orderCode });
+    }
+    if (window.fbq) {
+      window.fbq('track', names[1], {
+        content_ids: ids, content_type: 'product', currency: 'VND', value: total, num_items: qty,
+        ...(items.length === 1 ? { content_name: items[0].name } : {}),
+      }, orderCode ? { eventID: orderCode } : undefined);
+    }
+    if (window.ttq) {
+      window.ttq.track(names[2], {
+        contents: items.map((i) => ({ content_id: i.id, content_name: i.name, quantity: i.qty || 1, price: i.price })),
+        content_type: 'product', value: total, currency: 'VND',
+      });
+    }
+  } catch (e) { /* đo lường lỗi không được làm hỏng việc mua hàng */ }
+}
+const trackItem = (p, qty = 1, variant = '') => ({ id: p.id, name: p.name, price: p.price, qty, variant });
+
 // ---------------- Giỏ hàng (lưu trong trình duyệt) ----------------
 const CART_KEY = 'gio-hang';
 
