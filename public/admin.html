@@ -304,7 +304,8 @@
       const fileInput = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
       const drop = el('div', { class: 'img-drop', tabindex: 0, role: 'button', 'aria-label': 'Chọn ảnh sản phẩm' });
       const thumbs = el('div', { class: 'ithumbs' });
-      let uploading = 0;
+      let uploading = 0;      // ảnh sản phẩm đang tải lên
+      let colorUploading = 0; // ảnh màu đang tải lên
 
       function drawImage(text) {
         const main = d.images[0];
@@ -326,7 +327,6 @@
             onclick: () => { d.images.splice(i, 1); drawImage(); } }, '✕')
         )));
         thumbs.hidden = !d.images.length;
-        d.colors.forEach((c) => { if (c.image && !d.images.includes(c.image)) delete c.image; });
         drawColors();
       }
 
@@ -409,15 +409,14 @@
       const closeColorMenu = () => { colorMenu?.remove(); colorMenu = null; };
       async function uploadColorImage(c, file) {
         if (!file || !file.type.startsWith('image/')) { if (file) toast('Hãy chọn file ảnh'); return; }
-        if (d.images.length + uploading >= MAX_IMAGES) { toast(`Sản phẩm đã đủ ${MAX_IMAGES} ảnh. Bỏ bớt ảnh rồi thử lại.`); return; }
-        c.uploading = true; uploading++; drawImage();
+        // Ảnh màu là ảnh riêng, không tính vào giới hạn ảnh của sản phẩm
+        c.uploading = true; colorUploading++; drawColors();
         try {
           const dataUrl = await resizeImage(file);
           const { url } = await adminApi('/api/admin/upload', { method: 'POST', body: JSON.stringify({ dataUrl }) });
-          d.images.push(url);
           c.image = url;
         } catch (e) { toast(e.message); }
-        delete c.uploading; uploading--; drawImage();
+        delete c.uploading; colorUploading--; drawColors();
       }
       function colorImageBox(c) {
         const file = el('input', { type: 'file', accept: 'image/*', hidden: true,
@@ -429,7 +428,7 @@
             onclick: (e) => {
               e.stopPropagation();
               if (c.uploading) return;
-              const others = d.images.filter((src) => src !== c.image);
+              const others = [...new Set([...d.images, ...d.colors.map((x) => x.image)])].filter((src) => src && src !== c.image);
               if (!c.image && !others.length) { file.click(); return; }   // chưa có ảnh nào: mở chọn file luôn
               const open = colorMenu && colorMenu.parentNode === box;
               closeColorMenu();
@@ -507,7 +506,7 @@
       const variantPanel = el('div', { class: 'variant-panel' },
         el('div', { class: 'variant-title' }, 'Phân loại hàng', el('small', {}, 'Không bắt buộc. Khách sẽ chọn màu / size khi mua.')),
         el('div', { class: 'field' }, el('label', {}, 'Màu sắc'), colorRows, colorPresets,
-          el('small', {}, 'Bấm ô ＋ Ảnh bên trái mỗi màu để tải ảnh màu đó lên. Khách bấm chọn màu nào thì ảnh màu đó hiện ra. Ảnh màu cũng được thêm vào bộ ảnh sản phẩm.')),
+          el('small', {}, 'Bấm ô ＋ Ảnh bên trái mỗi màu để tải ảnh màu đó lên. Khách bấm chọn màu nào thì ảnh màu đó hiện ra. Ảnh màu là ảnh riêng, không tính vào giới hạn ảnh sản phẩm.')),
         el('div', { class: 'field' }, el('label', {}, 'Size'), sizeInput, sizePresets,
           el('small', {}, 'Cách nhau bằng dấu phẩy. Để trống nếu sản phẩm không có size.')),
         variantToggle,
@@ -518,7 +517,7 @@
         onsubmit: async (e) => {
           e.preventDefault();
           errBox.hidden = true;
-          if (uploading) { errBox.textContent = 'Đợi ảnh tải lên xong đã nhé.'; errBox.hidden = false; return; }
+          if (uploading || colorUploading) { errBox.textContent = 'Đợi ảnh tải lên xong đã nhé.'; errBox.hidden = false; return; }
           const body = {
             ...d,
             price: Number(d.price),

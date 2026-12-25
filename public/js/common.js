@@ -169,8 +169,9 @@ const productImages = (p) => (p.images && p.images.length ? p.images : p.image ?
 
 // Bộ ảnh ở trang chi tiết: nút trái/phải, vuốt trên điện thoại, hàng ảnh nhỏ
 function productGallery(p) {
-  const imgs = productImages(p);
-  const frame = el('div', { class: 'pdp-img', style: `background:${p.color}` }, productVisual(p));
+  // Ảnh sản phẩm trước, sau đó là ảnh riêng của các màu
+  const imgs = [...productImages(p), ...colorImages(p)];
+  const frame = el('div', { class: 'pdp-img', style: `background:${p.color}` }, productVisual({ ...p, image: p.image || imgs[0] }));
   frame.showImage = () => {};
   if (imgs.length < 2) return frame;
   let cur = 0;
