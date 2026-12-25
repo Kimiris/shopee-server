@@ -10,7 +10,7 @@ const path = require('path');
 
 module.exports = function createTelegram(dataDir) {
   const FILE = path.join(dataDir, 'telegram.json');
-  const token = () => (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  const token = () => (process.env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^bot(?=\d+:)/i, '');
   const apiBase = () => (process.env.TELEGRAM_API_URL || 'https://api.telegram.org').replace(/\/+$/, '');
 
   const load = () => { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return { chats: [] }; } };
@@ -24,27 +24,50 @@ module.exports = function createTelegram(dataDir) {
     return out;
   }
 
-  async function call(method, body) {
-    if (!token()) throw new Error('Chưa có TELEGRAM_BOT_TOKEN');
+  // Lỗi mạng (không tới được Telegram) → câu dễ hiểu kèm mã lỗi để dò nguyên nhân
+  function netError(e) {
+    const code = (e.cause && (e.cause.code || e.cause.name)) || e.code || e.name || '';
+    const map = {
+      AbortError: 'quá thời gian chờ', ENOTFOUND: 'không tìm thấy máy chủ Telegram (lỗi DNS)',
+      EAI_AGAIN: 'lỗi DNS tạm thời', ECONNREFUSED: 'bị từ chối kết nối', ECONNRESET: 'kết nối bị ngắt',
+      ETIMEDOUT: 'quá thời gian chờ', UND_ERR_CONNECT_TIMEOUT: 'quá thời gian chờ kết nối',
+    };
+    return new Error(`Máy chủ web không kết nối được tới Telegram (${map[code] || e.message}${code ? `, mã ${code}` : ''}). Thử lại sau 1–2 phút.`);
+  }
+
+  async function callOnce(method, body) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 10000);
+    const timer = setTimeout(() => ctrl.abort(), 15000);
     try {
-      const r = await fetch(`${apiBase()}/bot${token()}/${method}`, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body || {}), signal: ctrl.signal,
-      });
+      let r;
+      try {
+        r = await fetch(`${apiBase()}/bot${token()}/${method}`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body || {}), signal: ctrl.signal,
+        });
+      } catch (e) { const err = netError(e); err.network = true; throw err; }
       const j = await r.json().catch(() => ({}));
       if (!j.ok) {
         const d = String(j.description || `HTTP ${r.status}`);
-        if (r.status === 401 || /unauthorized/i.test(d)) throw new Error('Token bot không đúng. Kiểm tra lại TELEGRAM_BOT_TOKEN.');
+        if (r.status === 401 || r.status === 404 || /unauthorized|not found/i.test(d))
+          throw new Error('Token bot không đúng. Copy lại token từ BotFather (dạng 1234567890:AAH…), không có dấu cách hay dấu ngoặc kép, rồi sửa biến TELEGRAM_BOT_TOKEN trên Railway.');
+        if (/webhook/i.test(d)) throw new Error('Bot này đang được một dịch vụ khác dùng (đã đặt webhook). Hãy tạo một bot mới riêng cho web với @BotFather.');
         if (/chat not found|blocked/i.test(d)) throw new Error('Bot chưa được phép nhắn cho bạn: mở bot trên Telegram và bấm Start.');
         throw new Error('Telegram báo lỗi: ' + d);
       }
       return j.result;
-    } catch (e) {
-      if (e.name === 'AbortError') throw new Error('Không kết nối được Telegram (quá thời gian chờ).');
-      throw e;
     } finally { clearTimeout(timer); }
+  }
+
+  async function call(method, body) {
+    if (!token()) throw new Error('Chưa có TELEGRAM_BOT_TOKEN');
+    if (/\s|"|'/.test(token())) throw new Error('Token bot có dấu cách hoặc dấu ngoặc. Sửa lại biến TELEGRAM_BOT_TOKEN trên Railway: chỉ dán đúng dãy token.');
+    try { return await callOnce(method, body); } catch (e) {
+      if (!e.network) throw e;
+      console.log(`⚠️  Telegram ${method}: ${e.message} – thử lại`);
+      await new Promise((r) => setTimeout(r, 1500));
+      return callOnce(method, body);
+    }
   }
 
   async function sendTo(chatId, text) {
