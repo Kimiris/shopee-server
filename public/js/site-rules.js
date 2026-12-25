@@ -44,13 +44,31 @@
   }
 
   // Tất cả ảnh mà cài đặt web đang dùng (để không bị dọn nhầm)
+  // Các ảnh đã tải lên được chèn trong nội dung (![...](/uploads/...))
+  const uploadsIn = (text) => String(text || '').match(/\/uploads\/[a-f0-9]{16}\.(?:jpg|png|webp)/g) || [];
+
+  // Danh mục / dòng sản phẩm đã lưu trước khi có ô "Giới thiệu (SEO)": lấy đoạn mẫu theo id
+  function fillDefaultTexts(site, defaults) {
+    for (const key of ['lines', 'categories']) {
+      for (const x of site[key] || []) {
+        if (x.seoText !== undefined) continue;
+        const d = (defaults[key] || []).find((o) => o.id === x.id);
+        x.seoText = d && d.seoText ? d.seoText : '';
+      }
+    }
+    return site;
+  }
+
   function siteImages(site) {
     const out = [];
     if (site.brand && site.brand.logo) out.push(site.brand.logo);
     if (site.hero && site.hero.image) out.push(site.hero.image);
     if (site.seo && site.seo.image) out.push(site.seo.image);
-    for (const x of [...(site.lines || []), ...(site.categories || [])]) if (x.image) out.push(x.image);
-    for (const pg of site.pages || []) out.push(...(String(pg.content || '').match(/\/uploads\/[a-f0-9]{16}\.(?:jpg|png|webp)/g) || []));
+    for (const x of [...(site.lines || []), ...(site.categories || [])]) {
+      if (x.image) out.push(x.image);
+      out.push(...uploadsIn(x.seoText));
+    }
+    for (const pg of site.pages || []) out.push(...uploadsIn(pg.content));
     return out;
   }
 
@@ -138,7 +156,7 @@
           id = base;
           for (let i = 2; out.some((o) => o.id === id) || (!x.id && (oldList || []).some((o) => o.id === id)); i++) id = `${base}-${i}`;
         }
-        out.push({ id, name: nm, emoji: str(x.emoji, 8), desc: str(x.desc, 100), image: img(x.image) });
+        out.push({ id, name: nm, emoji: str(x.emoji, 8), desc: str(x.desc, 100), image: img(x.image), seoText: str(x.seoText, 8000) });
       }
       for (const o of oldList || []) {
         if (out.some((x) => x.id === o.id)) continue;
@@ -173,6 +191,10 @@
 
     const sizeGuidePage = pages.some((x) => x.slug === b.sizeGuidePage) ? b.sizeGuidePage : '';
 
+    // Blog
+    const bl = isObj(b.blog) ? b.blog : {};
+    const blog = { title: str(bl.title, 60) || 'Blog', intro: str(bl.intro, 300), showInMenu: bl.showInMenu !== false };
+
     // SEO: tiêu đề + mô tả khi hiện trên Google, ảnh khi chia sẻ link lên Facebook/Zalo
     const so = isObj(b.seo) ? b.seo : {};
     const seo = { title: str(so.title, 70), description: str(so.description, 200), image: img(so.image) };
@@ -201,11 +223,61 @@
 
     return {
       brand, contact, shipping, topbar: str(b.topbar, 200), searchPlaceholder: str(b.searchPlaceholder, 60),
-      hero, home, perks, lines, categories, footer, sizeGuidePage, pages, seo, tracking,
+      hero, home, perks, lines, categories, footer, sizeGuidePage, pages, seo, tracking, blog,
     };
   }
 
-  const api = { slugify, mergeSite, addMissingTaxonomy, siteImages, fillText, cleanSite, OLD_NAMES };
+  // ---------------- Bài viết blog ----------------
+  // opts: { posts (tất cả bài hiện có), current (bài đang sửa, hoặc null), products, isImage, err }
+  function cleanPost(body, opts) {
+    const { posts, current, products, isImage, err } = opts;
+    const b = isObj(body) ? body : {};
+    const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+    const title = str(b.title, 150);
+    if (title.length < 5) err('Tiêu đề bài viết cần ít nhất 5 ký tự.');
+    const published = Boolean(b.published);
+    const content = str(b.content, 60000);
+    if (published && content.length < 100) err('Nội dung bài còn quá ngắn để đăng (cần ít nhất 100 ký tự).');
+
+    // Đường dẫn bài: giữ nguyên khi sửa, trừ khi chủ shop tự đổi
+    const wanted = str(b.slug, 80);
+    let slug = (wanted && slugify(wanted)) || (current && current.slug) || slugify(title);
+    if (slug === 'bai-viet') slug = 'bai-viet-1';
+    const base = slug;
+    for (let i = 2; posts.some((p) => p.slug === slug && p !== current && p.id !== (current && current.id)); i++) slug = `${base}-${i}`;
+
+    const ids = new Set(products.map((p) => p.id));
+    const productIds = [...new Set((Array.isArray(b.products) ? b.products : []).map(String))].filter((x) => ids.has(x)).slice(0, 12);
+    const now = new Date().toISOString();
+    return {
+      id: current ? current.id : `bv${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      slug,
+      title,
+      excerpt: str(b.excerpt, 300),
+      cover: typeof b.cover === 'string' && b.cover && isImage(b.cover) ? b.cover : '',
+      topic: str(b.topic, 40),
+      keyword: str(b.keyword, 60), // từ khóa chính (chỉ để kiểm tra SEO trong trang quản lý)
+      content,
+      products: productIds,
+      published,
+      publishedAt: published ? (current && current.publishedAt) || now : (current && current.publishedAt) || null,
+      createdAt: (current && current.createdAt) || now,
+      updatedAt: now,
+    };
+  }
+  const postImages = (p) => [...(p.cover ? [p.cover] : []), ...uploadsIn(p.content)];
+  // Thông tin bài cho danh sách (không kèm nội dung dài)
+  const postSummary = (p) => ({
+    id: p.id, slug: p.slug, title: p.title, excerpt: p.excerpt, cover: p.cover, topic: p.topic,
+    products: p.products, publishedAt: p.publishedAt,
+  });
+  const publishedPosts = (posts) => posts.filter((p) => p.published)
+    .sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
+
+  const api = {
+    slugify, mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, fillText, cleanSite, OLD_NAMES,
+    cleanPost, postImages, postSummary, publishedPosts,
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

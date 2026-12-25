@@ -17,7 +17,7 @@
       { "name": "Trắng", "hex": "#ffffff" },
       { "name": "Cam", "hex": "#ff6b1a" }
     ],
-    "description": "Nặng chỉ 45g, mặt lưới thoát nhiệt toàn bộ đỉnh mũ.\n\n- Băng thấm mồ hôi ở trán, khô nhanh\n- Khóa chỉnh phía sau, vừa vòng đầu 54–60 cm\n- Viền phản quang cho buổi chạy sáng sớm"
+    "description": "**Mũ chạy bộ lưới siêu nhẹ** chỉ 45 g, thoát nhiệt toàn đỉnh, có băng thấm mồ hôi, hợp chạy bộ đường nhựa và trail trời nắng nóng.\n\n## Điểm nổi bật\n- **Siêu nhẹ 45 g**: đội cả buổi chạy dài gần như không cảm thấy.\n- **Mặt lưới toàn đỉnh mũ** thoát nhiệt nhanh khi chạy trời nóng ẩm.\n- **Băng thấm mồ hôi** ở trán, khô nhanh, giữ mồ hôi không chảy vào mắt.\n- **Khóa chỉnh phía sau**, vừa vòng đầu 54–60 cm.\n- **Viền phản quang** cho buổi chạy sáng sớm hoặc chiều tối.\n\n## Phù hợp với\n- Chạy bộ hằng ngày, chạy giải road 5–42 km.\n- Chạy trail cung ngắn, trời nắng.\n\n> Giặt tay với nước mát, phơi nơi thoáng để mũ giữ form lâu."
   },
   {
     "id": "mu-trail-luoi-trai-gap",
@@ -89,7 +89,7 @@
       { "name": "Xanh dương", "hex": "#1f6fe0" }
     ],
     "stockBy": { "Cam|S": 3, "Cam|M": 6, "Cam|L": 0, "Xanh dương|S": 4, "Xanh dương|M": 7, "Xanh dương|L": 3 },
-    "description": "Cổ cao 15 cm chặn đá dăm và cát lọt vào giày. Đệm toàn bàn cho những cung trail dài."
+    "description": "**Tất chạy trail cổ cao** chống đá dăm, đệm toàn bàn chân, khô nhanh, dành cho những cung đường mòn dài trên 20 km.\n\n## Điểm nổi bật\n- **Cổ cao 15 cm** chặn đá dăm, cát và cỏ gai lọt vào giày, che mắt cá khi chạy qua bụi rậm.\n- **Đệm toàn bàn**, dày hơn ở gót và mũi chân, êm khi xuống dốc dài.\n- **Dải ôm vòm bàn chân** giữ tất không xoay, không nhăn, giảm phồng rộp.\n- **Sợi tổng hợp khô nhanh**, mặt trên dệt lưới thoát nhiệt.\n- **Đường may phẳng** ở mũi chân, không cọ đầu ngón.\n\n## Thông số\n| Mục | Chi tiết |\n|---|---|\n| Chiều cao cổ | 15 cm |\n| Độ dày | Đệm vừa, toàn bàn |\n| Phù hợp | Chạy trail, trekking ngày nắng |\n\n## Chọn size\n| Size | Cỡ giày |\n|---|---|\n| S | 35 – 38 |\n| M | 39 – 42 |\n| L | 43 – 46 |\n\n> Mẹo: với cung trên 30 km hoặc nhiều suối, mang thêm một đôi dự phòng trong vest nước."
   },
   {
     "id": "tat-trekking-merino",
@@ -150,7 +150,7 @@
     "color": "#e8f2fb",
     "sizes": ["S/M", "L/XL"],
     "stock": 12,
-    "description": "Ôm sát người không xóc khi chạy xuống dốc. 2 túi trước đựng bình mềm, ngăn sau đựng áo gió và đồ ăn.\n\n- Tặng kèm 2 bình mềm 500ml\n- Còi cứu hộ gắn ở dây ngực"
+    "description": "**Vest nước chạy trail 5L** ôm sát người, không xóc khi chạy xuống dốc, đủ chỗ cho nước, đồ ăn và áo gió cho cự ly dưới 30 km.\n\n## Điểm nổi bật\n- **Ôm sát như áo**: dây điều chỉnh ở ngực và hai bên sườn, không nảy khi chạy nhanh.\n- **2 túi trước** vừa bình nước mềm 500 ml, uống mà không cần dừng lại.\n- **Ngăn sau 5 lít** đựng áo gió, chăn khẩn cấp, đồ ăn.\n- **Túi zip nhỏ** cho điện thoại, gel năng lượng.\n- **Còi** gắn sẵn trên dây ngực, thường có trong danh sách đồ bắt buộc của giải.\n\n## Thông số\n| Mục | Chi tiết |\n|---|---|\n| Dung tích | 5 lít |\n| Túi bình nước | 2 túi trước (bình mềm 500 ml, bán riêng) |\n| Phù hợp | Chạy trail 10–30 km, chạy dài trên đường nhựa |\n\n## Chọn size\n- **S/M**: vòng ngực 76–96 cm.\n- **L/XL**: vòng ngực 92–112 cm.\n\n> Nên mua kèm 2 bình nước mềm 500 ml để vest vừa vặn và gọn nhất."
   },
   {
     "id": "binh-mem-500",

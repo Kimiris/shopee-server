@@ -40,7 +40,9 @@
     "bestTitle": "Bán chạy nhất",
     "bestSub": "Được dân chạy bộ và trekker chọn nhiều nhất",
     "setTitle": "Gợi ý theo bộ môn",
-    "setSub": "Chọn bộ môn, chúng mình gợi ý đủ món"
+    "setSub": "Chọn bộ môn, chúng mình gợi ý đủ món",
+    "blogTitle": "Kinh nghiệm chạy bộ & trail",
+    "blogSub": "Mẹo chọn đồ, chuẩn bị cho giải và cung đường – viết bởi người chạy thật"
   },
   "perks": [
     { "icon": "🚚", "title": "Miễn phí vận chuyển", "text": "Cho đơn từ {mien_phi_ship}" },
@@ -49,16 +51,24 @@
     { "icon": "🧭", "title": "Tư vấn từ người chạy thật", "text": "Chọn đồ đúng cung, đúng thời tiết" }
   ],
   "lines": [
-    { "id": "chay-bo", "name": "Chạy bộ", "emoji": "🏃", "desc": "Mũ lưới, tất cổ thấp, đai chạy cho đường nhựa", "image": "" },
-    { "id": "chay-trail", "name": "Trail", "emoji": "⛰️", "desc": "Tất cổ cao, vest nước, đèn đội đầu cho đường núi", "image": "" },
-    { "id": "trekking", "name": "Trekking", "emoji": "🥾", "desc": "Nón tai bèo, tất merino, gậy cho những chuyến đi dài", "image": "" }
+    { "id": "chay-bo", "name": "Chạy bộ", "emoji": "🏃", "desc": "Mũ lưới, tất cổ thấp, đai chạy cho đường nhựa", "image": "",
+      "seoText": "## Phụ kiện chạy bộ cho đường nhựa\n\nChạy bộ trên đường nhựa, công viên hay máy chạy lặp lại hàng nghìn bước giống nhau, nên những món phụ kiện nhỏ lại quyết định bạn thoải mái đến đâu. Ở đây shop chọn những **phụ kiện chạy bộ** gọn nhẹ, thoáng khí và bền với thời tiết nóng ẩm của Việt Nam:\n\n- **Mũ chạy bộ lưới siêu nhẹ**: thoát nhiệt toàn đỉnh, có băng thấm mồ hôi ở trán.\n- **Tất chạy bộ cổ thấp** chống phồng rộp, đệm gót và mũi chân.\n- **Băng đô, khăn ống** giữ mồ hôi không chảy xuống mắt.\n- **Đai chạy bộ** đựng điện thoại, chìa khóa, gel năng lượng mà không nảy.\n\nMới bắt đầu chạy? Hãy ưu tiên một đôi tất tốt và một chiếc mũ thoáng trước, đó là hai món giúp bạn chạy đều đặn hơn ngay từ tuần đầu. Mọi đơn đều được giao toàn quốc, thanh toán COD hoặc quét mã QR, đổi size miễn phí trong 30 ngày." },
+    { "id": "chay-trail", "name": "Trail", "emoji": "⛰️", "desc": "Tất cổ cao, vest nước, đèn đội đầu cho đường núi", "image": "",
+      "seoText": "## Phụ kiện chạy trail cho đường núi\n\nChạy trail là chạy trên đường mòn, đồi núi, qua đá dăm, bùn và suối. Ở đây không có trạm nước mỗi 2 km như giải đường nhựa, nên bạn cần tự mang nước, ánh sáng và đồ bảo vệ. Shop tập trung vào những **phụ kiện chạy trail** thiết yếu nhất:\n\n- **Vest nước chạy trail** ôm sát người, không xóc khi xuống dốc, kèm **bình nước mềm**.\n- **Tất chạy trail cổ cao** chặn đá dăm và cát lọt vào giày.\n- **Đèn pin đội đầu** cho những giải xuất phát lúc 3–4 giờ sáng.\n- **Mũ lưỡi trai gập được**, **khăn ống** chống nắng trên đồi trọc.\n- **Gậy trekking carbon** gấp gọn cho cung dài, dốc nhiều.\n\nChuẩn bị cho giải trail đầu tiên? Hãy kiểm tra danh sách đồ bắt buộc của giải, rồi bắt đầu từ vest nước, đèn đội đầu và tất. Cần tư vấn theo cự ly, nhắn shop qua Zalo {hotline}." },
+    { "id": "trekking", "name": "Trekking", "emoji": "🥾", "desc": "Nón tai bèo, tất merino, gậy cho những chuyến đi dài", "image": "",
+      "seoText": "## Phụ kiện trekking cho những chuyến đi dài\n\nTrekking 1–3 ngày trên núi đòi hỏi đồ dùng vừa nhẹ vừa chịu được thời tiết thay đổi: trưa nắng gắt, chiều sương mù, đêm lạnh. Shop chọn những **phụ kiện trekking** giúp chuyến đi nhẹ nhàng hơn:\n\n- **Nón tai bèo trekking** vành rộng che gáy, có dây quai chống bay.\n- **Tất trekking len merino** giữ ấm cả khi ướt, ít mùi sau nhiều ngày.\n- **Gậy trekking carbon** giảm tải cho đầu gối khi xuống núi.\n- **Đèn đội đầu** cho lán trại và những lần lên đỉnh đón bình minh.\n- **Khăn ống đa năng** chống nắng ban ngày, giữ ấm ban đêm.\n\nĐi trekking lần đầu? Đừng quên mang 2–3 đôi tất và một đôi gậy, đó là hai món nhiều người tiếc nhất khi để ở nhà." }
   ],
   "categories": [
-    { "id": "mu", "name": "Mũ & Nón", "emoji": "🧢", "desc": "Lưỡi trai, nón tai bèo", "image": "" },
-    { "id": "tat", "name": "Tất", "emoji": "🧦", "desc": "Cổ thấp, cổ cao, merino", "image": "" },
-    { "id": "khan-bang-do", "name": "Khăn & Băng đô", "emoji": "🧣", "desc": "Khăn ống, băng đô thấm mồ hôi", "image": "" },
-    { "id": "vest-binh-nuoc", "name": "Vest & Bình nước", "emoji": "💧", "desc": "Vest nước, bình mềm", "image": "" },
-    { "id": "phu-kien-khac", "name": "Phụ kiện khác", "emoji": "🔦", "desc": "Đèn, gậy, đai chạy", "image": "" }
+    { "id": "mu", "name": "Mũ & Nón", "emoji": "🧢", "desc": "Lưỡi trai, nón tai bèo", "image": "",
+      "seoText": "## Mũ chạy bộ, mũ trail và nón trekking\n\nMột chiếc mũ phù hợp giúp bạn tránh say nắng, giữ mồ hôi không chảy vào mắt và che mưa nhẹ. Khi chọn **mũ chạy bộ**, hãy để ý ba điều:\n\n1. **Độ thoáng**: mặt lưới lớn ở đỉnh mũ giúp thoát nhiệt khi chạy trời nóng.\n2. **Trọng lượng**: mũ dưới 60 g gần như không cảm thấy khi đội lâu.\n3. **Băng thấm mồ hôi** ở trán và khóa chỉnh phía sau để vừa nhiều cỡ đầu.\n\nChạy trail thì nên chọn mũ lưỡi trai gập được, nhét vừa túi vest. Trekking cả ngày dưới nắng thì nón tai bèo vành rộng che kín gáy và tai sẽ phù hợp hơn." },
+    { "id": "tat", "name": "Tất", "emoji": "🧦", "desc": "Cổ thấp, cổ cao, merino", "image": "",
+      "seoText": "## Tất chạy bộ, tất chạy trail và tất trekking\n\nTất là món rẻ nhất trong bộ đồ chạy nhưng lại quyết định chuyện phồng rộp. Một đôi **tất chạy bộ** tốt cần: chất liệu khô nhanh (không dùng cotton), đệm ở gót và mũi chân, dải ôm vòm bàn chân để tất không xoay và đường may phẳng ở mũi.\n\n- **Tất cổ thấp**: mát, nhẹ, hợp chạy đường nhựa và máy chạy.\n- **Tất chạy trail cổ cao**: chặn đá dăm, cát, cỏ gai lọt vào giày.\n- **Tất len merino**: giữ ấm khi ướt, ít mùi, hợp trekking và trail đêm.\n\nChọn size theo cỡ giày của bạn (S: 35–38, M: 39–42, L: 43–46). Nếu ở giữa hai size, chọn size nhỏ hơn để tất ôm chân, không nhăn." },
+    { "id": "khan-bang-do", "name": "Khăn & Băng đô", "emoji": "🧣", "desc": "Khăn ống, băng đô thấm mồ hôi", "image": "",
+      "seoText": "## Khăn ống đa năng và băng đô thấm mồ hôi\n\n**Khăn ống đa năng** là món phụ kiện \"một mà nhiều\": quàng cổ chống nắng, che mặt khi bụi, làm băng đô, buộc cổ tay lau mồ hôi hay trùm đầu giữ ấm khi lên núi. Vải mỏng, mát và khô nhanh nên dùng được cả khi chạy bộ, chạy trail lẫn trekking.\n\n**Băng đô thấm mồ hôi** bản rộng giữ mồ hôi không chảy xuống mắt trong những buổi chạy trời nóng, có lớp chống trượt để không tuột khi chạy nhanh. Đây là lựa chọn gọn nhẹ cho người không thích đội mũ." },
+    { "id": "vest-binh-nuoc", "name": "Vest & Bình nước", "emoji": "💧", "desc": "Vest nước, bình mềm", "image": "",
+      "seoText": "## Vest nước chạy trail và bình nước mềm\n\nTrên đường trail, trạm tiếp nước có thể cách nhau cả chục cây số. **Vest nước chạy trail** giúp bạn mang đủ nước, đồ ăn và áo gió mà vẫn chạy thoải mái. Khi chọn vest, hãy chú ý:\n\n- **Dung tích**: 5 lít đủ cho cự ly dưới 30 km; cung dài hơn nên chọn 8–12 lít.\n- **Độ ôm**: vest phải ôm sát, không xóc khi chạy xuống dốc.\n- **Túi trước** vừa bình mềm để uống mà không cần dừng lại.\n\n**Bình nước mềm** bóp gọn khi uống hết, không kêu lóc cóc như bình cứng, van cắn chống rò. Nên mang 2 bình 500 ml cho mỗi chặng." },
+    { "id": "phu-kien-khac", "name": "Phụ kiện khác", "emoji": "🔦", "desc": "Đèn, gậy, đai chạy", "image": "",
+      "seoText": "## Đèn đội đầu, gậy trekking và phụ kiện chạy khác\n\nNhững món nhỏ nhưng thường có trong danh sách đồ bắt buộc của các giải trail và chuyến trekking:\n\n- **Đèn pin đội đầu**: rảnh hai tay khi chạy đêm hay ở lán trại. Chọn đèn từ 200–400 lumen, sạc USB-C, pin đủ cho số giờ trong tối.\n- **Gậy trekking carbon**: nhẹ, gấp gọn, giảm tải cho đầu gối khi xuống dốc dài.\n- **Đai chạy bộ**: đựng điện thoại, chìa khóa, gel mà không nảy khi chạy.\n\nKhông chắc mình cần món nào? Nhắn shop qua Zalo {hotline} kèm cung đường bạn định đi, shop tư vấn miễn phí." }
   ],
   "footer": {
     "about": "Phụ kiện chạy bộ, trail và trekking cho những cung đường của bạn. Tư vấn tận tâm từ người đã chạy.",
@@ -107,5 +117,6 @@
   "tracking": {
     "ga4": "", "googleAds": "", "googleAdsLabel": "", "metaPixel": "", "tiktokPixel": "",
     "googleVerify": "", "facebookVerify": ""
-  }
+  },
+  "blog": { "title": "Góc chạy bộ", "intro": "Kinh nghiệm chọn đồ, tập luyện và chuẩn bị cho các cung đường chạy bộ, trail và trekking.", "showInMenu": true }
 }

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blog</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <!-- Bài viết soạn trong trang quản lý → tab Blog -->
+  <section class="page-head">
+    <div class="container">
+      <h1 id="blog-title"></h1>
+      <p id="blog-intro" class="page-intro"></p>
+    </div>
+  </section>
+  <main class="container blog-main">
+    <div class="chips" id="topics"></div>
+    <div class="post-grid" id="posts"><div class="empty">Đang tải…</div></div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/site-rules.js"></script>
+  <script src="/js/variants.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    startPage({ needProducts: false }).then(async () => {
+      const topic = param('chu-de') || '';
+      const blog = SITE.blog || {};
+      document.getElementById('blog-title').textContent = topic || blogTitle();
+      document.getElementById('blog-intro').textContent = topic ? `Các bài viết chủ đề "${topic}"` : blog.intro || '';
+      document.title = `${topic ? topic + ' – ' : ''}${blogTitle()} – ${CONFIG.shopName}`;
+      const box = document.getElementById('posts');
+      let posts = [];
+      try { posts = await api('/api/posts'); } catch (e) { box.replaceChildren(el('div', { class: 'error' }, e.message)); return; }
+
+      const topics = [...new Set(posts.map((p) => p.topic).filter(Boolean))];
+      document.getElementById('topics').replaceChildren(...(topics.length > 1 ? [
+        el('a', { href: '/blog.html', class: 'chip' + (!topic ? ' active' : '') }, 'Tất cả'),
+        ...topics.map((t) => el('a', { href: `/blog.html?chu-de=${encodeURIComponent(t)}`, class: 'chip' + (t === topic ? ' active' : '') }, t)),
+      ] : []));
+
+      const list = topic ? posts.filter((p) => p.topic === topic) : posts;
+      box.replaceChildren(...(list.length ? list.map(postCard)
+        : [el('div', { class: 'empty' }, el('div', { style: 'font-size:48px' }, '📝'), el('p', {}, 'Chưa có bài viết nào.'),
+            el('a', { href: '/san-pham.html', class: 'btn btn-primary' }, 'Xem sản phẩm'))]));
+    });
+  </script>
+</body>
+</html>

@@ -18,6 +18,8 @@ const PAGES = {
   'san-pham.html': { index: true },
   'product.html': { index: true },
   'trang.html': { index: true },
+  'blog.html': { index: true },
+  'bai-viet.html': { index: true },
   'checkout.html': { index: false },
   'order.html': { index: false },
   'tra-cuu.html': { index: false },
@@ -74,7 +76,7 @@ const fillVars = (text, site) => String(text || '')
 
 // ---------- Thông tin SEO cho từng trang ----------
 function pageMeta(file, req, ctx) {
-  const { site, products, imagesOf } = ctx;
+  const { site, products, imagesOf, posts } = ctx;
   const base = baseUrl(req);
   const name = site.brand.name;
   const q = req.query || {};
@@ -112,7 +114,8 @@ function pageMeta(file, req, ctx) {
     } else if (cat || line) {
       const it = cat || line;
       m.title = withName(cat ? it.name : `Phụ kiện ${it.name.toLowerCase()}`);
-      if (it.desc) m.description = plain(`${it.name}: ${it.desc}. ${m.description}`);
+      if (it.seoText) m.description = plain(it.seoText);
+      else if (it.desc) m.description = plain(`${it.name}: ${it.desc}. ${m.description}`);
       if (it.image) m.image = it.image;
       m.url = `${base}/san-pham.html?${cat ? 'cat' : 'act'}=${encodeURIComponent(it.id)}`;
     } else {
@@ -153,6 +156,49 @@ function pageMeta(file, req, ctx) {
           { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: base + '/' },
           ...(cat ? [{ '@type': 'ListItem', position: 2, name: cat.name, item: `${base}/san-pham.html?cat=${encodeURIComponent(cat.id)}` }] : []),
           { '@type': 'ListItem', position: cat ? 3 : 2, name: p.name, item: m.url },
+        ],
+      });
+    }
+  } else if (file === 'blog.html') {
+    const topic = String(q['chu-de'] || '').slice(0, 40);
+    const blog = site.blog || { title: 'Blog' };
+    m.title = withName(topic ? `${topic} – ${blog.title}` : blog.title);
+    if (blog.intro) m.description = plain(blog.intro);
+    m.url = base + '/blog.html' + (topic ? `?chu-de=${encodeURIComponent(topic)}` : '');
+    if (topic && !posts.some((p) => p.topic === topic)) m.index = false;
+    if (posts[0] && posts[0].cover) m.image = posts[0].cover;
+    m.jsonld.push({
+      '@context': 'https://schema.org', '@type': 'Blog', name: `${blog.title} – ${name}`, url: base + '/blog.html',
+      blogPost: posts.slice(0, 20).map((p) => ({ '@type': 'BlogPosting', headline: p.title, url: `${base}/bai-viet.html?p=${encodeURIComponent(p.slug)}`, datePublished: p.publishedAt })),
+    });
+  } else if (file === 'bai-viet.html') {
+    const p = posts.find((x) => x.slug === q.p);
+    if (!p) {
+      m.title = withName('Không tìm thấy bài viết');
+      m.index = false;
+    } else {
+      m.title = withName(p.title);
+      m.description = plain(p.excerpt) || plain(p.content);
+      m.url = `${base}/bai-viet.html?p=${encodeURIComponent(p.slug)}`;
+      m.type = 'article';
+      const img = p.cover || (String(p.content).match(/!\[[^\]]*\]\(([^)\s]+)\)/) || [])[1];
+      if (img) m.image = img;
+      m.extra.push(['article:published_time', p.publishedAt], ['article:modified_time', p.updatedAt]);
+      if (p.topic) m.extra.push(['article:section', p.topic]);
+      const logo = absUrl(base, site.brand.logo);
+      m.jsonld.push({
+        '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title.slice(0, 110),
+        description: m.description, datePublished: p.publishedAt, dateModified: p.updatedAt,
+        mainEntityOfPage: m.url, ...(img ? { image: [absUrl(base, img)] } : {}),
+        author: { '@type': 'Organization', name, url: base + '/' },
+        publisher: { '@type': 'Organization', name, ...(logo ? { logo: { '@type': 'ImageObject', url: logo } } : {}) },
+        ...(p.topic ? { articleSection: p.topic } : {}),
+      }, {
+        '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: base + '/' },
+          { '@type': 'ListItem', position: 2, name: (site.blog && site.blog.title) || 'Blog', item: base + '/blog.html' },
+          { '@type': 'ListItem', position: 3, name: p.title, item: m.url },
         ],
       });
     }
@@ -272,6 +318,12 @@ function sitemapXml(req, ctx) {
       images: imagesOf(p).map((x) => absUrl(base, x)).filter(Boolean).slice(0, 10),
     })),
     ...site.pages.map((pg) => ({ loc: `${base}/trang.html?p=${encodeURIComponent(pg.slug)}`, pri: '0.5' })),
+    ...(ctx.posts.length ? [{ loc: base + '/blog.html', pri: '0.7', lastmod: ctx.posts[0].updatedAt }] : []),
+    ...ctx.posts.map((p) => ({
+      loc: `${base}/bai-viet.html?p=${encodeURIComponent(p.slug)}`, pri: '0.7', lastmod: p.updatedAt,
+      images: [p.cover, ...((String(p.content).match(/\/uploads\/[a-f0-9]{16}\.(?:jpg|png|webp)/g)) || [])]
+        .filter(Boolean).map((x) => absUrl(base, x)).filter(Boolean).slice(0, 10),
+    })),
   ];
   return '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'

@@ -45,13 +45,22 @@ function demoSite(products = demoProducts()) {
   site.contact.zalo = site.contact.zalo || DEMO_CONFIG.zalo;
   if (site.shipping.fee == null) site.shipping.fee = DEMO_CONFIG.shippingFee;
   if (site.shipping.freeFrom == null) site.shipping.freeFrom = DEMO_CONFIG.freeShipFrom;
+  fillDefaultTexts(site, DEMO_SITE);
   return addMissingTaxonomy(site, products);
 }
 function demoConfig(site = demoSite()) {
   return {
     shopName: site.brand.name, shippingFee: site.shipping.fee, freeShipFrom: site.shipping.freeFrom,
     qrEnabled: true, hotline: site.contact.hotline, zalo: site.contact.zalo, site,
+    posts: demoPosts().filter((p) => p.published).length,
   };
+}
+
+// Blog (bản xem thử): bài mẫu được đăng sẵn để xem; sửa/thêm bài lưu trong trình duyệt
+const DEMO_POSTS_KEY = 'demo-bai-viet';
+function demoPosts() {
+  return demoLoad(DEMO_POSTS_KEY, null)
+    || DEMO_POSTS.map((p, i) => ({ ...p, published: true, publishedAt: new Date(Date.now() - (i + 1) * 3 * 86400000).toISOString() }));
 }
 const DEMO_ORDERS_KEY = 'demo-don-hang';
 
@@ -101,6 +110,13 @@ api = async function (url, options = {}) {
 
   if (url === '/api/config') return demoConfig();
   if (url === '/api/products') return demoProducts();
+  if (url === '/api/posts') return publishedPosts(demoPosts()).map(postSummary);
+  if (url.startsWith('/api/posts/')) {
+    const slug = decodeURIComponent(url.slice('/api/posts/'.length));
+    const p = demoPosts().find((x) => x.slug === slug && x.published);
+    if (!p) fail('Không tìm thấy bài viết');
+    return p;
+  }
 
   if (url === '/api/orders' && method === 'POST') {
     const c = body.customer || {};
@@ -212,6 +228,20 @@ api = async function (url, options = {}) {
     }
     // ---- Cài đặt web (bản xem thử) ----
     if (url === '/api/admin/site' && method === 'GET') return demoSite(products);
+    // ---- Blog (bản xem thử) ----
+    if (url.startsWith('/api/admin/posts')) {
+      const posts = demoPosts();
+      const id = url.split('/')[4];
+      const opts = (current) => ({ posts, current, products, err: fail,
+        isImage: (x) => /^data:image\/(jpeg|png|webp);base64,/.test(x) || x.startsWith('/uploads/') });
+      const store = (list) => { try { demoSave(DEMO_POSTS_KEY, list); } catch { fail('Bộ nhớ trình duyệt đầy (ảnh quá lớn). Bản thật trên server không bị giới hạn này.'); } };
+      if (method === 'GET') return [...posts].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+      if (method === 'POST') { const p = cleanPost(body, opts(null)); store([...posts, p]); return p; }
+      const i = posts.findIndex((p) => p.id === id);
+      if (i < 0) fail('Không tìm thấy bài viết');
+      if (method === 'PUT') { posts[i] = cleanPost(body, opts(posts[i])); store(posts); return posts[i]; }
+      if (method === 'DELETE') { posts.splice(i, 1); store(posts); return { ok: true }; }
+    }
     if (url === '/api/admin/site' && method === 'PUT') {
       const site = cleanSite(body, {
         products, before: demoSite(products), err: fail,
