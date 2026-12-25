@@ -1,0 +1,429 @@
+// =============================================================
+//  TAB "CÀI ĐẶT WEB" TRONG TRANG QUẢN LÝ
+//  Chủ shop tự sửa: logo, chữ trên web, banner, danh mục, dòng sản phẩm,
+//  các trang thông tin (hướng dẫn chọn size, chính sách...), phí ship.
+//  Mọi thay đổi chỉ áp dụng lên web sau khi bấm "Lưu thay đổi".
+// =============================================================
+
+let siteDraft = null;      // bản đang sửa (giữ lại khi chuyển qua tab khác rồi quay lại)
+let siteDirty = false;     // có thay đổi chưa lưu không
+let siteSection = 'brand'; // mục đang mở
+let sitePageIdx = 0;       // trang thông tin đang sửa
+
+window.addEventListener('beforeunload', (e) => {
+  if (siteDirty) { e.preventDefault(); e.returnValue = ''; }
+});
+
+const SITE_SECTIONS = [
+  ['brand', '🏷️', 'Thương hiệu'],
+  ['contact', '📞', 'Liên hệ & mạng xã hội'],
+  ['hero', '🖼️', 'Banner trang chủ'],
+  ['home', '🏠', 'Chữ trên trang chủ'],
+  ['lines', '🏃', 'Dòng sản phẩm'],
+  ['categories', '🗂️', 'Danh mục'],
+  ['pages', '📄', 'Trang thông tin'],
+  ['shipping', '🚚', 'Phí vận chuyển'],
+  ['footer', '⬇️', 'Chân trang'],
+];
+
+const cloneSite = (x) => JSON.parse(JSON.stringify(x));
+
+async function renderSiteSettings(main, deps) {
+  const { adminApi, uploadImage } = deps;
+  main.replaceChildren(el('div', { class: 'empty' }, 'Đang tải cài đặt…'));
+  let products;
+  try {
+    products = await api('/api/products');
+    if (!siteDraft) siteDraft = cloneSite(await adminApi('/api/admin/site'));
+  } catch (e) {
+    main.replaceChildren(el('div', { class: 'error' }, e.message));
+    return;
+  }
+  const S = siteDraft;
+  S.hero.buttons = S.hero.buttons || [];
+  while (S.hero.buttons.length < 2) S.hero.buttons.push({ label: '', link: '/san-pham.html' });
+  let saving = false;
+
+  const countCat = (id) => products.filter((p) => p.category === id).length;
+  const countLine = (id) => products.filter((p) => (p.activities || []).includes(id)).length;
+
+  // ---------- Thanh lưu (luôn nằm dưới cùng) ----------
+  const bar = el('div', { class: 'save-bar' });
+  function drawBar(errMsg) {
+    bar.replaceChildren(
+      el('div', { class: 'save-status' + (errMsg ? ' err' : siteDirty ? ' dirty' : '') },
+        errMsg || (siteDirty ? '● Có thay đổi chưa lưu' : '✓ Đã lưu tất cả')),
+      el('a', { class: 'btn btn-outline btn-sm', href: '/', target: '_blank', rel: 'noopener' }, 'Xem web ↗'),
+      siteDirty && !saving ? el('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: discard }, 'Hủy thay đổi') : '',
+      el('button', { type: 'button', class: 'btn btn-primary', disabled: !siteDirty || saving, onclick: save },
+        saving ? 'Đang lưu…' : 'Lưu thay đổi'));
+  }
+  const markDirty = () => { if (!siteDirty) { siteDirty = true; drawBar(); } };
+
+  async function save() {
+    saving = true;
+    drawBar();
+    try {
+      const cfg = await adminApi('/api/admin/site', { method: 'PUT', body: JSON.stringify(S) });
+      CONFIG = cfg;
+      applySite(cfg.site);
+      siteDraft = cloneSite(cfg.site);
+      siteDirty = false;
+      toast('Đã lưu cài đặt. Bấm "Xem web" để xem thay đổi.');
+      renderSiteSettings(main, deps);
+    } catch (e) {
+      saving = false;
+      drawBar(e.message);
+    }
+  }
+  function discard() {
+    siteDraft = null;
+    siteDirty = false;
+    renderSiteSettings(main, deps);
+  }
+
+  // ---------- Ô nhập liệu dùng chung ----------
+  const F = (label, control, hint) =>
+    el('div', { class: 'field' }, el('label', {}, label), control, hint ? el('small', {}, hint) : '');
+  function txt(obj, key, attrs = {}) {
+    const { rows, after, ...rest } = attrs;
+    const on = (e) => { obj[key] = e.target.value; markDirty(); if (after) after(); };
+    return rows
+      ? el('textarea', { rows, ...rest, oninput: on }, obj[key] ?? '')
+      : el('input', { ...rest, value: obj[key] ?? '', oninput: on });
+  }
+  function check(obj, key, label) {
+    return el('label', { class: 'check' },
+      el('input', { type: 'checkbox', checked: Boolean(obj[key]), onchange: (e) => { obj[key] = e.target.checked; markDirty(); } }), label);
+  }
+
+  // Ô ảnh: bấm để tải ảnh lên, có nút bỏ ảnh
+  function imageBox(obj, key, opts = {}) {
+    const box = el('div', { class: 'img-field ' + (opts.shape || '') });
+    const input = el('input', {
+      type: 'file', accept: 'image/*', hidden: true,
+      onchange: async (e) => {
+        const f = e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        draw('Đang tải…');
+        try { obj[key] = await uploadImage(f, opts.max || 1600); markDirty(); } catch (er) { toast(er.message); }
+        draw();
+      },
+    });
+    function draw(msg) {
+      const has = Boolean(obj[key]);
+      box.replaceChildren(
+        el('div', { class: 'img-field-prev', role: 'button', tabindex: 0, title: has ? 'Bấm để đổi ảnh' : 'Bấm để chọn ảnh',
+          onclick: () => input.click(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } } },
+          msg ? el('span', {}, msg) : has ? el('img', { src: obj[key], alt: '' }) : el('span', {}, opts.shape === 'mini' ? '＋ Ảnh' : '＋ Chọn ảnh')),
+        has && !msg ? el('button', { type: 'button', class: 'img-field-del', title: 'Bỏ ảnh', 'aria-label': 'Bỏ ảnh',
+          onclick: () => { obj[key] = ''; markDirty(); draw(); } }, '✕') : '',
+        input);
+    }
+    draw();
+    return box;
+  }
+
+  // Chọn link: chọn nhanh trang trong web, hoặc tự gõ link khác
+  function linkPicker(obj, key) {
+    const opts = [
+      ['/san-pham.html', 'Tất cả sản phẩm'],
+      ['/san-pham.html?sort=new', 'Hàng mới về'],
+      ...S.lines.filter((l) => l.id).map((l) => [`/san-pham.html?act=${l.id}`, `Dòng sản phẩm: ${l.name}`]),
+      ...S.categories.filter((c) => c.id).map((c) => [`/san-pham.html?cat=${c.id}`, `Danh mục: ${c.name}`]),
+      ...S.pages.filter((p) => p.slug).map((p) => [pageUrl(p.slug), `Trang: ${p.title}`]),
+      ['/tra-cuu.html', 'Tra cứu đơn hàng'],
+    ];
+    const known = opts.some((o) => o[0] === obj[key]);
+    const custom = el('input', { value: obj[key] || '', placeholder: 'https://… hoặc /san-pham.html?q=tất', hidden: known,
+      oninput: (e) => { obj[key] = e.target.value; markDirty(); } });
+    const sel = el('select', {
+      onchange: (e) => {
+        if (e.target.value === '__custom') { custom.hidden = false; custom.focus(); return; }
+        custom.hidden = true;
+        obj[key] = e.target.value;
+        custom.value = e.target.value;
+        markDirty();
+      },
+    }, ...opts.map(([v, l]) => el('option', { value: v, selected: v === obj[key] }, l)),
+    el('option', { value: '__custom', selected: !known }, 'Link khác…'));
+    return el('div', { class: 'link-pick' }, sel, custom);
+  }
+
+  // Danh sách danh mục / dòng sản phẩm: sửa tên, mô tả, ảnh, đổi thứ tự, xóa
+  function taxonomyEditor(list, { label, countOf, addLabel }) {
+    const wrap = el('div', { class: 'tax-list' });
+    function draw() {
+      wrap.replaceChildren(
+        ...list.map((it, i) => {
+          const n = it.id ? countOf(it.id) : 0;
+          const up = () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; markDirty(); draw(); };
+          const down = () => { [list[i + 1], list[i]] = [list[i], list[i + 1]]; markDirty(); draw(); };
+          return el('div', { class: 'tax-row' },
+            imageBox(it, 'image', { shape: 'mini', max: 1200 }),
+            el('div', { class: 'tax-fields' },
+              el('div', { class: 'tax-line' },
+                el('input', { class: 'tax-emoji', value: it.emoji || '', maxlength: 8, 'aria-label': 'Biểu tượng',
+                  title: 'Biểu tượng (emoji), hiện khi chưa có ảnh', oninput: (e) => { it.emoji = e.target.value; markDirty(); } }),
+                el('input', { value: it.name || '', maxlength: 40, placeholder: `Tên ${label.toLowerCase()}`, 'aria-label': `Tên ${label.toLowerCase()}`,
+                  oninput: (e) => { it.name = e.target.value; markDirty(); } })),
+              el('input', { value: it.desc || '', maxlength: 100, placeholder: 'Mô tả ngắn (không bắt buộc)', 'aria-label': 'Mô tả ngắn',
+                oninput: (e) => { it.desc = e.target.value; markDirty(); } }),
+              el('small', { class: 'tax-meta' }, it.id ? `${n} sản phẩm` : 'Mục mới – bấm "Lưu thay đổi" để tạo')),
+            el('div', { class: 'tax-actions' },
+              el('button', { type: 'button', class: 'icon-btn', title: 'Chuyển lên', 'aria-label': 'Chuyển lên', disabled: i === 0, onclick: up }, '↑'),
+              el('button', { type: 'button', class: 'icon-btn', title: 'Chuyển xuống', 'aria-label': 'Chuyển xuống', disabled: i === list.length - 1, onclick: down }, '↓'),
+              el('button', { type: 'button', class: 'icon-btn', title: 'Xóa', 'aria-label': 'Xóa',
+                onclick: () => {
+                  if (n) { toast(`"${it.name}" đang có ${n} sản phẩm. Hãy chuyển các sản phẩm đó sang ${label.toLowerCase()} khác trước.`); return; }
+                  list.splice(i, 1); markDirty(); draw();
+                } }, '🗑')));
+        }),
+        el('button', { type: 'button', class: 'btn btn-outline',
+          onclick: () => {
+            list.push({ name: '', emoji: '🏷️', desc: '', image: '' });
+            markDirty(); draw();
+            [...wrap.querySelectorAll('.tax-row')].pop()?.querySelector('input:not(.tax-emoji)')?.focus();
+          } }, addLabel));
+    }
+    draw();
+    return wrap;
+  }
+
+  // ---------- Từng mục ----------
+  const SECTIONS = {
+    brand: () => [
+      el('h2', {}, 'Thương hiệu'),
+      F('Tên shop *', txt(S.brand, 'name', { maxlength: 60 })),
+      F('Logo', imageBox(S.brand, 'logo', { shape: 'logo', max: 600 }),
+        'Ảnh PNG nền trong suốt đẹp nhất, ngang khoảng 300–600px. Chưa có logo thì web hiện ô vàng ▲ kèm tên shop.'),
+      check(S.brand, 'showName', 'Hiện tên shop bên cạnh logo'),
+      F('Khẩu hiệu (slogan)', txt(S.brand, 'slogan', { maxlength: 80, placeholder: 'Ví dụ: Chạy xa hơn, đi bền hơn.' }),
+        'Hiện trên tab trình duyệt của trang chủ.'),
+      F('Dòng chữ trên cùng', txt(S, 'topbar', { maxlength: 200 }),
+        'Thanh đen trên cùng mọi trang. Để trống để ẩn. Viết {mien_phi_ship} để web tự điền mức miễn phí ship.'),
+      F('Chữ gợi ý trong ô tìm kiếm', txt(S, 'searchPlaceholder', { maxlength: 60 })),
+    ],
+    contact: () => [
+      el('h2', {}, 'Liên hệ & mạng xã hội'),
+      el('div', { class: 'two' },
+        F('Hotline', txt(S.contact, 'hotline', { maxlength: 20, inputmode: 'tel', placeholder: '0912 345 678' }), 'Hiện nút gọi nổi góc phải và chân trang.'),
+        F('Số Zalo', txt(S.contact, 'zalo', { maxlength: 20, inputmode: 'tel', placeholder: '0912345678' }), 'Hiện nút Zalo nổi góc phải.')),
+      el('div', { class: 'two' },
+        F('Email', txt(S.contact, 'email', { maxlength: 80, type: 'email' })),
+        F('Địa chỉ cửa hàng', txt(S.contact, 'address', { maxlength: 200 }))),
+      F('Facebook', txt(S.contact, 'facebook', { placeholder: 'https://facebook.com/tenshop' })),
+      F('Instagram', txt(S.contact, 'instagram', { placeholder: 'https://instagram.com/tenshop' })),
+      F('TikTok', txt(S.contact, 'tiktok', { placeholder: 'https://tiktok.com/@tenshop' }), 'Dán link đầy đủ bắt đầu bằng https://. Để trống thì không hiện.'),
+    ],
+    hero: () => [
+      el('h2', {}, 'Banner trang chủ'),
+      F('Ảnh nền banner', imageBox(S.hero, 'image', { shape: 'wide', max: 2000 }),
+        'Ảnh ngang khoảng 1920×800. Nên để người/vật ở bên phải, vì chữ nằm bên trái. Chưa có ảnh thì hiện nền tối hình dãy núi.'),
+      F('Nhãn nhỏ phía trên', txt(S.hero, 'badge', { maxlength: 60 })),
+      F('Tiêu đề lớn *', txt(S.hero, 'title', { maxlength: 140 }), 'Chữ nằm giữa hai dấu * sẽ được tô vàng. Ví dụ: Phụ kiện cho *những cung đường dài*'),
+      F('Mô tả', txt(S.hero, 'subtitle', { rows: 3, maxlength: 300 })),
+      el('div', { class: 'two' }, ...S.hero.buttons.map((b, i) =>
+        el('div', { class: 'sub-card' },
+          el('b', {}, i ? 'Nút thứ hai (viền trắng)' : 'Nút chính (màu cam)'),
+          F('Chữ trên nút', txt(b, 'label', { maxlength: 30, placeholder: 'Để trống để ẩn nút' })),
+          F('Bấm vào thì đến', linkPicker(b, 'link'))))),
+    ],
+    home: () => [
+      el('h2', {}, 'Chữ trên trang chủ'),
+      el('p', { class: 'muted' }, 'Tiêu đề và dòng mô tả của từng mục trên trang chủ.'),
+      ...[['lines', 'Mục dòng sản phẩm'], ['cats', 'Mục danh mục'], ['new', 'Mục hàng mới về'], ['best', 'Mục bán chạy nhất'], ['set', 'Mục gợi ý theo bộ môn']]
+        .map(([k, label]) => el('div', { class: 'sub-card' }, el('b', {}, label),
+          el('div', { class: 'two' },
+            F('Tiêu đề', txt(S.home, `${k}Title`, { maxlength: 80 })),
+            F('Mô tả', txt(S.home, `${k}Sub`, { maxlength: 160 }))))),
+      el('h3', {}, 'Ô cam kết'),
+      el('p', { class: 'muted' }, 'Hiện cuối trang chủ và trong trang chi tiết sản phẩm. Viết {mien_phi_ship} để tự điền mức miễn phí ship.'),
+      perksEditor(),
+    ],
+    lines: () => [
+      el('h2', {}, 'Dòng sản phẩm'),
+      el('p', { class: 'muted' }, 'Ví dụ: Chạy bộ, Trail, Trekking. Hiện trên menu, trang chủ và bộ lọc. Một sản phẩm có thể thuộc nhiều dòng (chọn khi Sửa sản phẩm). Nên dùng ảnh ngang cho đẹp.'),
+      taxonomyEditor(S.lines, { label: 'Dòng sản phẩm', countOf: countLine, addLabel: '+ Thêm dòng sản phẩm' }),
+    ],
+    categories: () => [
+      el('h2', {}, 'Danh mục'),
+      el('p', { class: 'muted' }, 'Ví dụ: Mũ, Tất, Vest nước. Hiện trong menu "Danh mục ▾", trang chủ và chân trang. Mỗi sản phẩm thuộc 1 danh mục.'),
+      taxonomyEditor(S.categories, { label: 'Danh mục', countOf: countCat, addLabel: '+ Thêm danh mục' }),
+    ],
+    pages: () => pagesEditor(),
+    shipping: () => {
+      const preview = el('div', { class: 'rich-note' });
+      const upd = () => {
+        const fee = Number(S.shipping.fee) || 0, free = Number(S.shipping.freeFrom) || 0;
+        preview.textContent = free
+          ? `Đơn dưới ${formatVND(free)}: khách trả ship ${formatVND(fee)}. Đơn từ ${formatVND(free)} trở lên: miễn phí ship.`
+          : `Mọi đơn đều miễn phí ship.`;
+      };
+      upd();
+      return [
+        el('h2', {}, 'Phí vận chuyển'),
+        el('div', { class: 'two' },
+          F('Phí ship (đ)', txt(S.shipping, 'fee', { type: 'number', min: 0, step: 1000, inputmode: 'numeric', after: upd })),
+          F('Miễn phí ship cho đơn từ (đ)', txt(S.shipping, 'freeFrom', { type: 'number', min: 0, step: 1000, inputmode: 'numeric', after: upd }),
+            'Ghi 0 nếu muốn miễn phí ship mọi đơn.')),
+        preview,
+        el('p', { class: 'muted' }, 'Thông tin tài khoản ngân hàng nhận tiền QR vẫn đặt trong Railway → Variables (để giữ an toàn).'),
+      ];
+    },
+    footer: () => [
+      el('h2', {}, 'Chân trang'),
+      F('Giới thiệu ngắn', txt(S.footer, 'about', { rows: 3, maxlength: 300 })),
+      el('div', { class: 'two' },
+        F('Tiêu đề ô nhận tin', txt(S.footer, 'newsletterTitle', { maxlength: 40 })),
+        F('Mô tả ô nhận tin', txt(S.footer, 'newsletterText', { maxlength: 150 }))),
+      F('Dòng bản quyền', txt(S.footer, 'copyright', { maxlength: 100 }), `Hiện sau "© ${new Date().getFullYear()} ${S.brand.name}."`),
+      el('p', { class: 'muted' }, 'Các link trong cột "Hỗ trợ" lấy từ mục Trang thông tin (trang nào tích "Hiện ở chân trang").'),
+    ],
+  };
+
+  function perksEditor() {
+    const wrap = el('div', { class: 'tax-list' });
+    function draw() {
+      wrap.replaceChildren(
+        ...S.perks.map((k, i) => el('div', { class: 'tax-row perk-row' },
+          el('input', { class: 'tax-emoji', value: k.icon || '', maxlength: 8, 'aria-label': 'Biểu tượng', oninput: (e) => { k.icon = e.target.value; markDirty(); } }),
+          el('div', { class: 'tax-fields' },
+            el('input', { value: k.title || '', maxlength: 40, placeholder: 'Tiêu đề, ví dụ: Đổi size 30 ngày', 'aria-label': 'Tiêu đề', oninput: (e) => { k.title = e.target.value; markDirty(); } }),
+            el('input', { value: k.text || '', maxlength: 100, placeholder: 'Mô tả ngắn', 'aria-label': 'Mô tả', oninput: (e) => { k.text = e.target.value; markDirty(); } })),
+          el('div', { class: 'tax-actions' },
+            el('button', { type: 'button', class: 'icon-btn', title: 'Xóa', 'aria-label': 'Xóa', onclick: () => { S.perks.splice(i, 1); markDirty(); draw(); } }, '🗑')))),
+        S.perks.length < 6 ? el('button', { type: 'button', class: 'btn btn-outline',
+          onclick: () => { S.perks.push({ icon: '✔️', title: '', text: '' }); markDirty(); draw(); } }, '+ Thêm ô cam kết') : '');
+    }
+    draw();
+    return wrap;
+  }
+
+  // ---------- Trang thông tin: hướng dẫn chọn size, chính sách... ----------
+  function pagesEditor() {
+    const pages = S.pages;
+    if (sitePageIdx >= pages.length) sitePageIdx = Math.max(0, pages.length - 1);
+    const pg = pages[sitePageIdx];
+
+    const list = el('div', { class: 'page-list' },
+      ...pages.map((x, i) => el('button', { type: 'button', class: 'page-item' + (i === sitePageIdx ? ' active' : ''),
+        onclick: () => { sitePageIdx = i; drawSection(); } },
+        el('b', {}, x.title || '(chưa có tên)'),
+        el('small', {}, x.slug ? (x.footer ? 'Có ở chân trang' : 'Không ở chân trang') : 'Trang mới – chưa lưu'))),
+      el('button', { type: 'button', class: 'btn btn-outline btn-sm',
+        onclick: () => {
+          pages.push({ title: 'Trang mới', slug: '', footer: true, content: '' });
+          sitePageIdx = pages.length - 1; markDirty(); drawSection();
+        } }, '+ Thêm trang'));
+
+    const guide = F('Nút "Bảng size" ở trang sản phẩm mở trang',
+      el('select', { onchange: (e) => { S.sizeGuidePage = e.target.value; markDirty(); } },
+        el('option', { value: '' }, '— Không hiện nút "Bảng size" —'),
+        ...pages.filter((x) => x.slug).map((x) => el('option', { value: x.slug, selected: x.slug === S.sizeGuidePage }, x.title))));
+
+    if (!pg) return [el('h2', {}, 'Trang thông tin'), guide, list];
+
+    const ta = el('textarea', { class: 'page-editor', rows: 18, spellcheck: 'false' }, pg.content || '');
+    const preview = el('div', { class: 'page-preview' });
+    const drawPreview = () => preview.replaceChildren(renderRich(pg.content || ''));
+    const sync = () => { pg.content = ta.value; markDirty(); drawPreview(); };
+    ta.addEventListener('input', sync);
+
+    function surround(before, after, placeholder) {
+      const a = ta.selectionStart, b = ta.selectionEnd;
+      const sel = ta.value.slice(a, b) || placeholder;
+      ta.setRangeText(before + sel + after, a, b, 'end');
+      ta.setSelectionRange(a + before.length, a + before.length + sel.length);
+      ta.focus(); sync();
+    }
+    function block(text) {
+      const a = ta.selectionStart, v = ta.value;
+      const pre = a === 0 ? '' : v[a - 1] !== '\n' ? '\n\n' : a > 1 && v[a - 2] !== '\n' ? '\n' : '';
+      ta.setRangeText(pre + text + '\n', a, ta.selectionEnd, 'end');
+      ta.focus(); sync();
+    }
+    function linePrefix(prefix, numbered) {
+      const v = ta.value;
+      const a = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+      let b = ta.selectionEnd;
+      const nl = v.indexOf('\n', b);
+      b = nl === -1 ? v.length : Math.max(b, nl === b ? b : nl);
+      const seg = v.slice(a, b) || 'Nội dung';
+      const out = seg.split('\n').map((l, k) => (numbered ? `${k + 1}. ` : prefix) + l.replace(/^(#{1,3}\s|\s*[-*]\s|\s*\d+[.)]\s|>\s?)/, '')).join('\n');
+      ta.setRangeText(out, a, b, 'end');
+      ta.focus(); sync();
+    }
+    const imgInput = el('input', { type: 'file', accept: 'image/*', hidden: true,
+      onchange: async (e) => {
+        const f = e.target.files[0]; e.target.value = '';
+        if (!f) return;
+        toast('Đang tải ảnh lên…');
+        try { block(`![${f.name.replace(/\.[a-z]+$/i, '')}](${await uploadImage(f, 1600)})`); } catch (er) { toast(er.message); }
+      } });
+    const tool = (label, title, fn) => el('button', { type: 'button', class: 'tool-btn', title, onclick: fn }, label);
+    const toolbar = el('div', { class: 'toolbar' },
+      tool('Tiêu đề', 'Tiêu đề lớn (## )', () => linePrefix('## ')),
+      tool('Tiêu đề nhỏ', 'Tiêu đề nhỏ (### )', () => linePrefix('### ')),
+      tool('B', 'Chữ đậm', () => surround('**', '**', 'chữ đậm')),
+      tool('I', 'Chữ nghiêng', () => surround('*', '*', 'chữ nghiêng')),
+      tool('• Danh sách', 'Gạch đầu dòng', () => linePrefix('- ')),
+      tool('1. Đánh số', 'Danh sách đánh số', () => linePrefix('', true)),
+      tool('▦ Bảng', 'Chèn bảng (ví dụ bảng size)', () => block('| Size | Cỡ giày | Chiều dài bàn chân |\n|---|---|---|\n| S | 35 – 38 | 22 – 24 cm |\n| M | 39 – 42 | 24,5 – 26,5 cm |')),
+      tool('💬 Ghi chú', 'Ô ghi chú màu vàng', () => linePrefix('> ')),
+      tool('🔗 Link', 'Chèn link', () => {
+        const url = window.prompt('Dán link (https://… hoặc /trang.html?p=…):', 'https://');
+        if (url && url !== 'https://') surround('[', `](${url.trim()})`, 'chữ hiện ra');
+      }),
+      tool('🖼 Ảnh', 'Chèn ảnh', () => imgInput.click()),
+      tool('— Kẻ ngang', 'Đường kẻ ngang', () => block('---')),
+      imgInput);
+
+    let armed = false;
+    const delBtn = el('button', { type: 'button', class: 'btn btn-danger btn-sm',
+      onclick: () => {
+        if (!armed) {
+          armed = true; delBtn.textContent = 'Bấm lần nữa để xóa trang';
+          setTimeout(() => { armed = false; delBtn.textContent = 'Xóa trang này'; }, 4000);
+          return;
+        }
+        if (S.sizeGuidePage === pg.slug) S.sizeGuidePage = '';
+        pages.splice(sitePageIdx, 1); sitePageIdx = 0; markDirty(); drawSection();
+      } }, 'Xóa trang này');
+
+    drawPreview();
+    return [
+      el('h2', {}, 'Trang thông tin'),
+      el('p', { class: 'muted' }, 'Hướng dẫn chọn size, giao hàng, đổi trả, bảo mật, giới thiệu… Bạn có thể thêm trang mới (ví dụ "Lịch chạy cộng đồng").'),
+      guide,
+      el('div', { class: 'pages-layout' },
+        list,
+        el('div', { class: 'page-edit' },
+          el('div', { class: 'two' },
+            F('Tên trang', txt(pg, 'title', { maxlength: 80, after: () => { list.querySelector('.page-item.active b').textContent = pg.title || '(chưa có tên)'; } })),
+            el('div', { class: 'field' }, el('label', {}, 'Hiển thị'), check(pg, 'footer', 'Hiện link ở chân trang'),
+              pg.slug ? el('small', {}, 'Link: ', el('a', { href: pageUrl(pg.slug), target: '_blank', rel: 'noopener', class: 'link-more' }, pageUrl(pg.slug))) : '')),
+          toolbar,
+          el('div', { class: 'editor-split' },
+            el('div', {}, el('div', { class: 'split-label' }, 'Soạn nội dung'), ta),
+            el('div', {}, el('div', { class: 'split-label' }, 'Xem trước'), preview)),
+          el('small', { class: 'muted' }, 'Mẹo: ## Tiêu đề · **chữ đậm** · - gạch đầu dòng · | bảng | · {mien_phi_ship}, {phi_ship}, {hotline} tự thay bằng số thật.'),
+          el('div', { style: 'margin-top:14px' }, delBtn))),
+    ];
+  }
+
+  // ---------- Bố cục ----------
+  const nav = el('nav', { class: 'site-nav' });
+  const pane = el('section', { class: 'site-pane panel' });
+  function drawSection() {
+    nav.replaceChildren(...SITE_SECTIONS.map(([id, icon, label]) =>
+      el('button', { type: 'button', class: 'site-nav-btn' + (id === siteSection ? ' active' : ''),
+        onclick: () => { siteSection = id; drawSection(); window.scrollTo({ top: 0 }); } },
+        el('span', { 'aria-hidden': 'true' }, icon), label)));
+    pane.replaceChildren(...SECTIONS[siteSection]());
+  }
+  drawSection();
+  drawBar();
+  main.replaceChildren(el('div', { class: 'site-layout' }, nav, pane), bar);
+}

@@ -11,41 +11,38 @@
   <div id="site-header"></div>
 
   <main>
-    <!-- BANNER -->
-    <section class="hero">
-      <div class="hero-inner">
-        <span class="hero-tag">⛰️ Bộ sưu tập mùa săn mây</span>
-        <h1>Sẵn sàng cho <span>mọi cung đường</span> – từ đỉnh núi tới đường mòn</h1>
-        <p>Giày trail bám đá, balo trekking, áo gió chống nước và phụ kiện chạy đêm. Thử tận tay, đổi trả 30 ngày.</p>
-        <div class="hero-actions">
-          <a href="/san-pham.html?act=chay-trail" class="btn btn-primary">Đồ chạy trail</a>
-          <a href="/san-pham.html?act=leo-nui" class="btn btn-outline">Đồ leo núi</a>
-        </div>
-      </div>
-      <!-- Hình dãy núi vẽ bằng SVG -->
+    <!-- BANNER (sửa chữ và ảnh trong trang quản lý → Cài đặt web → Banner) -->
+    <section class="hero" id="hero">
+      <div class="hero-inner" id="hero-inner"></div>
+      <!-- Hình dãy núi (chỉ hiện khi chưa có ảnh banner) -->
       <svg class="hero-mountains" viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 220 L0 150 L180 60 L300 130 L460 20 L640 140 L760 90 L900 160 L1080 40 L1240 130 L1440 70 L1440 220 Z" fill="#1f6fe0" opacity=".35"/>
         <path d="M0 220 L0 180 L220 110 L380 170 L560 90 L720 175 L900 120 L1100 185 L1280 110 L1440 160 L1440 220 Z" fill="#2a2e35"/>
-        <path d="M455 22 L480 40 L470 42 L460 34 L448 44 L440 40 Z M1075 42 L1100 60 L1090 62 L1080 54 L1068 64 L1060 60 Z" fill="#ffc21a"/>
         <path d="M0 220 L0 205 L1440 195 L1440 220 Z" fill="#fff"/>
       </svg>
     </section>
 
-    <!-- DANH MỤC -->
-    <section class="section">
+    <!-- DÒNG SẢN PHẨM: Chạy bộ / Trail / Trekking -->
+    <section class="section" id="lines-section">
       <div class="container">
-        <div class="section-head">
-          <div><h2>Mua theo danh mục</h2><p>Chọn nhanh món bạn cần cho chuyến đi</p></div>
-        </div>
+        <div class="section-head"><div><h2 id="lines-title"></h2><p id="lines-sub"></p></div></div>
+        <div class="line-grid" id="line-grid"></div>
+      </div>
+    </section>
+
+    <!-- DANH MỤC -->
+    <section class="section section-sand">
+      <div class="container">
+        <div class="section-head"><div><h2 id="cats-title"></h2><p id="cats-sub"></p></div></div>
         <div class="cat-grid" id="cat-grid"></div>
       </div>
     </section>
 
     <!-- HÀNG MỚI -->
-    <section class="section section-sand">
+    <section class="section" id="new-section">
       <div class="container">
         <div class="section-head">
-          <div><h2>Hàng mới về</h2><p>Vừa cập bến, nóng hổi cho mùa giải mới</p></div>
+          <div><h2 id="new-title"></h2><p id="new-sub"></p></div>
           <a class="link-more" href="/san-pham.html?sort=new">Xem tất cả →</a>
         </div>
         <div class="grid" id="new-grid"></div>
@@ -53,21 +50,21 @@
     </section>
 
     <!-- BÁN CHẠY -->
-    <section class="section">
+    <section class="section section-sand" id="best-section">
       <div class="container">
         <div class="section-head">
-          <div><h2>Bán chạy nhất</h2><p>Được dân chạy trail & trekker chọn nhiều nhất</p></div>
+          <div><h2 id="best-title"></h2><p id="best-sub"></p></div>
           <a class="link-more" href="/san-pham.html">Xem tất cả →</a>
         </div>
         <div class="grid" id="best-grid"></div>
       </div>
     </section>
 
-    <!-- THEO HOẠT ĐỘNG -->
-    <section class="section section-sand">
+    <!-- GỢI Ý THEO DÒNG SẢN PHẨM -->
+    <section class="section" id="set-section">
       <div class="container">
-        <div class="section-head">
-          <div><h2>Set đồ cho chuyến đi</h2><p>Chọn hoạt động, chúng mình gợi ý đủ bộ</p></div>
+        <div class="section-head section-head-tabs">
+          <div><h2 id="set-title"></h2><p id="set-sub"></p></div>
           <div class="tabs" id="act-tabs" role="tablist"></div>
         </div>
         <div class="grid" id="act-grid"></div>
@@ -75,50 +72,87 @@
     </section>
 
     <!-- CAM KẾT -->
-    <section class="section">
-      <div class="container perks">
-        <div class="perk"><div class="ico">🚚</div><div><b>Miễn phí vận chuyển</b><small id="perk-ship">Cho đơn từ 1.000.000₫</small></div></div>
-        <div class="perk"><div class="ico">💵</div><div><b>COD & QR tự động</b><small>Trả khi nhận hoặc quét mã, xác nhận ngay</small></div></div>
-        <div class="perk"><div class="ico">🔁</div><div><b>Đổi trả 30 ngày</b><small>Đổi size miễn phí nếu chưa vừa</small></div></div>
-        <div class="perk"><div class="ico">🧭</div><div><b>Tư vấn từ người đi thật</b><small>Chọn đồ đúng cung, đúng thời tiết</small></div></div>
-      </div>
+    <section class="section section-sand">
+      <div class="container perks" id="perks"></div>
     </section>
   </main>
 
   <div id="site-footer"></div>
 
+  <script src="/js/site-rules.js"></script>
   <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
   <script>
     startPage().then(() => {
-      document.getElementById('perk-ship').textContent = 'Cho đơn từ ' + formatVND(CONFIG.freeShipFrom);
+      const $ = (id) => document.getElementById(id);
+      const H = SITE.home || {};
+      const text = (id, t) => { $(id).textContent = siteText(t || ''); };
+      document.title = `${CONFIG.shopName}${SITE.brand.slogan ? ' – ' + SITE.brand.slogan : ''}`;
 
-      // Ô danh mục
-      document.getElementById('cat-grid').replaceChildren(
-        ...CATEGORIES.map((c) =>
-          el('a', { class: 'cat-tile', href: `/san-pham.html?cat=${c.id}` },
-            el('div', { class: 'emoji' }, c.emoji), el('b', {}, c.name), el('small', {}, c.hint))
-        )
+      // Banner: chữ nằm giữa dấu *...* được tô vàng
+      const hero = SITE.hero || {};
+      const titleParts = siteText(hero.title || '').split(/\*(.+?)\*/);
+      if (hero.image) {
+        $('hero').classList.add('hero-photo');
+        $('hero').style.backgroundImage = `linear-gradient(90deg, rgba(10,11,13,.82) 0%, rgba(10,11,13,.45) 55%, rgba(10,11,13,.15) 100%), url("${hero.image}")`;
+      }
+      $('hero-inner').replaceChildren(
+        hero.badge ? el('span', { class: 'hero-tag' }, siteText(hero.badge)) : '',
+        el('h1', {}, ...titleParts.map((t, k) => (k % 2 ? el('span', {}, t) : t))),
+        hero.subtitle ? el('p', {}, siteText(hero.subtitle)) : '',
+        el('div', { class: 'hero-actions' }, ...(hero.buttons || []).map((b, k) =>
+          el('a', { href: b.link, class: 'btn ' + (k ? 'btn-outline' : 'btn-primary') }, b.label)))
       );
 
-      const fill = (id, list) =>
-        document.getElementById(id).replaceChildren(...list.slice(0, 4).map(productCard));
+      const count = (fn) => PRODUCTS.filter(fn).length;
 
-      fill('new-grid', PRODUCTS.filter((p) => p.isNew));
-      fill('best-grid', PRODUCTS.filter((p) => p.bestseller));
+      // Dòng sản phẩm
+      text('lines-title', H.linesTitle); text('lines-sub', H.linesSub);
+      $('lines-section').hidden = !ACTIVITIES.length;
+      $('line-grid').replaceChildren(...ACTIVITIES.map((a) =>
+        el('a', { class: 'line-card' + (a.image ? ' has-img' : ''), href: `/san-pham.html?act=${a.id}`,
+          style: a.image ? `background-image:linear-gradient(180deg,rgba(10,11,13,0) 30%,rgba(10,11,13,.85) 100%),url("${a.image}")` : '' },
+          a.image ? '' : el('span', { class: 'line-emoji', 'aria-hidden': 'true' }, a.emoji || '🏷️'),
+          el('div', { class: 'line-info' },
+            el('b', {}, a.name),
+            a.desc ? el('small', {}, a.desc) : '',
+            el('span', { class: 'line-more' }, `${count((p) => (p.activities || []).includes(a.id))} sản phẩm →`)))));
 
-      // Tab theo hoạt động
-      const tabs = document.getElementById('act-tabs');
+      // Danh mục
+      text('cats-title', H.catsTitle); text('cats-sub', H.catsSub);
+      $('cat-grid').replaceChildren(...CATEGORIES.map((c) =>
+        el('a', { class: 'cat-tile', href: `/san-pham.html?cat=${c.id}` },
+          c.image ? el('img', { class: 'cat-img', src: c.image, alt: '' }) : el('div', { class: 'emoji' }, c.emoji || '📦'),
+          el('b', {}, c.name), c.desc ? el('small', {}, c.desc) : '')));
+
+      const fill = (id, list) => $(id).replaceChildren(...list.slice(0, 4).map(productCard));
+      const newList = PRODUCTS.filter((p) => p.isNew).slice(0, 4);
+      // Bán chạy: ưu tiên món chưa xuất hiện ở "Hàng mới" để trang chủ không lặp
+      const best = PRODUCTS.filter((p) => p.bestseller);
+      const bestList = [...best.filter((p) => !newList.includes(p)), ...best.filter((p) => newList.includes(p))];
+      text('new-title', H.newTitle); text('new-sub', H.newSub);
+      text('best-title', H.bestTitle); text('best-sub', H.bestSub);
+      $('new-section').hidden = !newList.length;
+      $('best-section').hidden = !bestList.length;
+      fill('new-grid', newList);
+      fill('best-grid', bestList);
+
+      // Tab theo dòng sản phẩm
+      text('set-title', H.setTitle); text('set-sub', H.setSub);
+      $('set-section').hidden = !ACTIVITIES.length;
+      const tabs = $('act-tabs');
       function showActivity(actId) {
         tabs.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.id === actId));
         fill('act-grid', PRODUCTS.filter((p) => (p.activities || []).includes(actId) && p.stock > 0));
       }
-      tabs.replaceChildren(
-        ...ACTIVITIES.map((a) =>
-          el('button', { class: 'tab', role: 'tab', 'data-id': a.id, onclick: () => showActivity(a.id) }, a.name)
-        )
-      );
-      showActivity(ACTIVITIES[0].id);
+      tabs.replaceChildren(...ACTIVITIES.map((a) =>
+        el('button', { class: 'tab', role: 'tab', 'data-id': a.id, onclick: () => showActivity(a.id) }, a.name)));
+      if (ACTIVITIES.length) showActivity(ACTIVITIES[0].id);
+
+      // Cam kết
+      $('perks').replaceChildren(...(SITE.perks || []).map((k) =>
+        el('div', { class: 'perk' }, el('div', { class: 'ico' }, k.icon || '✔️'),
+          el('div', {}, el('b', {}, siteText(k.title)), el('small', {}, siteText(k.text))))));
     });
   </script>
 </body>

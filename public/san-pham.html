@@ -35,6 +35,7 @@
 
   <div id="site-footer"></div>
 
+  <script src="/js/site-rules.js"></script>
   <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
   <script>
@@ -57,7 +58,7 @@
 
         // Nút lọc nhanh theo hoạt động
         document.getElementById('chips').replaceChildren(
-          el('button', { class: 'chip' + (!state.act ? ' active' : ''), onclick: () => set({ act: null }) }, 'Tất cả hoạt động'),
+          el('button', { class: 'chip' + (!state.act ? ' active' : ''), onclick: () => set({ act: null }) }, 'Tất cả bộ môn'),
           ...ACTIVITIES.map((a) =>
             el('button', { class: 'chip' + (state.act === a.id ? ' active' : ''), onclick: () => set({ act: a.id }) }, a.name)
           )

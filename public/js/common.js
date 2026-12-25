@@ -4,21 +4,116 @@
 //  - Tự chèn header, giỏ hàng trượt, footer, nút liên hệ vào trang
 // =============================================================
 
-// Danh mục sản phẩm (sửa ở đây nếu muốn thêm/bớt danh mục)
-const CATEGORIES = [
-  { id: 'ao', name: 'Áo', emoji: '🧥', hint: 'Áo gió, áo chạy' },
-  { id: 'quan', name: 'Quần', emoji: '👖', hint: 'Trekking, short' },
-  { id: 'giay', name: 'Giày', emoji: '🥾', hint: 'Trail, trekking' },
-  { id: 'balo', name: 'Balo & Vest', emoji: '🎒', hint: 'Balo, vest nước' },
-  { id: 'phu-kien', name: 'Phụ kiện', emoji: '🔦', hint: 'Gậy, đèn, tất, mũ' },
-];
-const ACTIVITIES = [
-  { id: 'leo-nui', name: 'Leo núi & Trekking' },
-  { id: 'chay-trail', name: 'Chạy trail' },
-];
+// Danh mục, dòng sản phẩm, chữ trên web... đều lấy từ "Cài đặt web" (trang quản lý).
+// Các giá trị dưới đây chỉ dùng tạm khi chưa tải được cài đặt.
+let CATEGORIES = [{ id: 'phu-kien-khac', name: 'Phụ kiện', emoji: '📦', desc: '' }];
+let ACTIVITIES = []; // = các dòng sản phẩm (Chạy bộ, Trail, Trekking...)
+let SITE = {
+  brand: { name: 'Cửa hàng', logo: '', showName: true, slogan: '' }, contact: {}, hero: { buttons: [] },
+  home: {}, perks: [], lines: [], categories: CATEGORIES, footer: {}, pages: [], topbar: '', searchPlaceholder: 'Tìm sản phẩm…',
+};
 
-let CONFIG = { shopName: 'Trail & Peak', shippingFee: 30000, freeShipFrom: 1000000, qrEnabled: false };
+let CONFIG = { shopName: 'Cửa hàng', shippingFee: 30000, freeShipFrom: 1000000, qrEnabled: false };
 let PRODUCTS = [];
+
+// Áp dụng cài đặt web vừa tải về
+function applySite(site) {
+  if (!site) return;
+  SITE = site;
+  CATEGORIES = site.categories && site.categories.length ? site.categories : CATEGORIES;
+  ACTIVITIES = site.lines || [];
+}
+// Chữ trong cài đặt có thể chứa {mien_phi_ship}, {phi_ship}, {hotline}
+const siteText = (t) => fillText(t, CONFIG);
+const findPage = (slug) => (SITE.pages || []).find((pg) => pg.slug === slug);
+const pageUrl = (slug) => `/trang.html?p=${slug}`;
+
+// Logo: ảnh logo nếu có, không thì ô vàng + tên shop
+function logoNode(dark) {
+  const b = SITE.brand || {};
+  return el('a', { href: '/', class: 'logo' + (dark ? ' logo-dark' : '') },
+    b.logo ? el('img', { src: b.logo, alt: b.name || CONFIG.shopName, class: 'logo-img' }) : el('span', { class: 'logo-mark' }, '▲'),
+    !b.logo || b.showName !== false ? el('span', { class: 'logo-name' }, b.name || CONFIG.shopName) : '');
+}
+
+// ---------------- Hiển thị nội dung các trang thông tin ----------------
+// Cách viết đơn giản (giống Markdown):
+//   ## Tiêu đề      ### Tiêu đề nhỏ      **chữ đậm**      *chữ nghiêng*
+//   - gạch đầu dòng      1. đánh số      > ghi chú      ---  (đường kẻ)
+//   | Size | Vòng đầu |   (bảng, dòng thứ 2 là |---|---|)
+//   [chữ](link)      ![mô tả](/uploads/anh.jpg)
+const SAFE_LINK = /^(https?:\/\/|\/(?!\/)|#|tel:|mailto:)/i;
+const SAFE_IMG = /^(\/uploads\/[a-f0-9]{16}\.(jpg|png|webp)|https:\/\/[^\s]+|data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$/i;
+
+function richInline(text) {
+  const out = [];
+  const re = /\*\*(.+?)\*\*|\*(.+?)\*|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m[1] != null) out.push(el('strong', {}, richInline(m[1])));
+    else if (m[2] != null) out.push(el('em', {}, richInline(m[2])));
+    else if (m[4] != null) out.push(SAFE_IMG.test(m[4]) ? el('img', { src: m[4], alt: m[3], loading: 'lazy' }) : m[0]);
+    else if (SAFE_LINK.test(m[6])) {
+      const ext = /^https?:/i.test(m[6]);
+      out.push(el('a', { href: m[6], target: ext ? '_blank' : null, rel: ext ? 'noopener' : null }, richInline(m[5])));
+    } else out.push(m[5]);
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+function renderRich(text) {
+  const box = el('div', { class: 'rich' });
+  const lines = siteText(text).replace(/\r/g, '').split('\n');
+  const special = (l) => /^(#{1,3}\s|\s*[-*]\s|\s*\d+[.)]\s|\s*\||>|---+\s*$)/.test(l);
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    let m;
+    if (!line.trim()) { i++; continue; }
+    if ((m = line.match(/^(#{1,3})\s+(.*)/))) { box.append(el(m[1].length === 3 ? 'h3' : 'h2', {}, richInline(m[2]))); i++; continue; }
+    if (/^---+\s*$/.test(line)) { box.append(el('hr')); i++; continue; }
+    if (/^\s*[-*]\s/.test(line) || /^\s*\d+[.)]\s/.test(line)) {
+      const ordered = /^\s*\d/.test(line);
+      const list = el(ordered ? 'ol' : 'ul');
+      while (i < lines.length && (ordered ? /^\s*\d+[.)]\s/ : /^\s*[-*]\s/).test(lines[i]))
+        list.append(el('li', {}, richInline(lines[i++].replace(/^\s*([-*]|\d+[.)])\s+/, ''))));
+      box.append(list);
+      continue;
+    }
+    if (/^\s*\|/.test(line)) {
+      const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+      const cells = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      const isSep = (r) => /^\s*\|?\s*:?-{2,}/.test(r);
+      const hasHead = rows.length > 1 && isSep(rows[1]);
+      const body = rows.filter((r, k) => !isSep(r) && !(hasHead && k === 0));
+      box.append(el('div', { class: 'rich-table' }, el('table', {},
+        hasHead ? el('thead', {}, el('tr', {}, ...cells(rows[0]).map((c) => el('th', {}, richInline(c))))) : '',
+        el('tbody', {}, ...body.map((r) => el('tr', {}, ...cells(r).map((c) => el('td', {}, richInline(c)))))))));
+      continue;
+    }
+    if (/^>/.test(line)) {
+      const note = el('div', { class: 'rich-note' });
+      const parts = [];
+      while (i < lines.length && /^>/.test(lines[i])) parts.push(lines[i++].replace(/^>\s?/, ''));
+      parts.forEach((t, k) => note.append(...(k ? [el('br')] : []), ...richInline(t)));
+      box.append(note);
+      continue;
+    }
+    const para = el('p');
+    let first = true;
+    while (i < lines.length && lines[i].trim() && (first || !special(lines[i]))) {
+      if (!first) para.append(el('br'));
+      para.append(...richInline(lines[i++]));
+      first = false;
+    }
+    box.append(para);
+  }
+  return box;
+}
 
 // Định dạng tiền: 1890000 -> "1.890.000₫"
 function formatVND(n) {
@@ -182,14 +277,23 @@ function renderHeader() {
   const mount = document.getElementById('site-header');
   if (!mount) return;
   const current = param('cat');
+  const currentAct = param('act');
+  const onList = currentPath().includes('san-pham');
 
+  // Menu: Tất cả · các dòng sản phẩm · Danh mục ▾ (sổ xuống)
   const nav = el(
     'nav',
     { class: 'nav', id: 'nav' },
-    el('a', { href: '/san-pham.html', class: currentPath().includes('san-pham') && !current ? 'active' : '' }, 'Tất cả'),
-    CATEGORIES.map((c) =>
-      el('a', { href: `/san-pham.html?cat=${c.id}`, class: current === c.id ? 'active' : '' }, c.name)
-    )
+    el('a', { href: '/san-pham.html', class: onList && !current && !currentAct ? 'active' : '' }, 'Tất cả'),
+    ACTIVITIES.map((a) =>
+      el('a', { href: `/san-pham.html?act=${a.id}`, class: onList && currentAct === a.id ? 'active' : '' }, a.name)
+    ),
+    el('div', { class: 'nav-drop' + (onList && current ? ' active' : '') },
+      el('button', { type: 'button', class: 'nav-drop-btn', 'aria-haspopup': 'true' }, 'Danh mục ▾'),
+      el('div', { class: 'nav-drop-menu' },
+        CATEGORIES.map((c) =>
+          el('a', { href: `/san-pham.html?cat=${c.id}`, class: current === c.id ? 'active' : '' },
+            el('span', { class: 'nav-emoji', 'aria-hidden': 'true' }, c.emoji || ''), c.name))))
   );
 
   const search = el(
@@ -203,18 +307,12 @@ function renderHeader() {
         navigate('/san-pham.html' + (q ? `?q=${encodeURIComponent(q)}` : ''));
       },
     },
-    el('input', { name: 'q', placeholder: 'Tìm giày, balo, áo gió…', value: param('q') || '' }),
+    el('input', { name: 'q', placeholder: SITE.searchPlaceholder || 'Tìm sản phẩm…', value: param('q') || '' }),
     el('button', { type: 'submit', 'aria-label': 'Tìm kiếm' }, '🔍')
   );
 
   mount.replaceChildren(
-    el(
-      'div',
-      { class: 'topbar' },
-      'Miễn phí ship đơn từ ',
-      el('b', {}, formatVND(CONFIG.freeShipFrom)),
-      ' · COD toàn quốc · Thanh toán QR xác nhận tự động'
-    ),
+    SITE.topbar ? el('div', { class: 'topbar' }, siteText(SITE.topbar)) : '',
     el(
       'header',
       { class: 'header' },
@@ -226,7 +324,7 @@ function renderHeader() {
           { class: 'icon-btn menu-toggle', 'aria-label': 'Menu', onclick: () => nav.classList.toggle('open') },
           '☰'
         ),
-        el('a', { href: '/', class: 'logo' }, el('span', { class: 'logo-mark' }, '▲'), CONFIG.shopName),
+        logoNode(),
         nav,
         el(
           'div',
@@ -336,6 +434,9 @@ function renderFooter() {
   const mount = document.getElementById('site-footer');
   if (!mount) return;
   const phone = CONFIG.hotline;
+  const ct = SITE.contact || {};
+  const ft = SITE.footer || {};
+  const social = [['Facebook', ct.facebook], ['Instagram', ct.instagram], ['TikTok', ct.tiktok]].filter((x) => x[1]);
   mount.replaceChildren(
     el(
       'footer',
@@ -346,9 +447,12 @@ function renderFooter() {
         el(
           'div',
           {},
-          el('div', { class: 'logo' }, el('span', { class: 'logo-mark' }, '▲'), CONFIG.shopName),
-          el('p', {}, 'Đồ leo núi, trekking và chạy trail cho những cung đường của bạn. Tư vấn tận tâm từ người đã đi.'),
-          phone ? el('p', {}, '📞 Hotline: ', el('a', { href: `tel:${phone.replace(/\s/g, '')}`, style: 'display:inline' }, phone)) : ''
+          logoNode(true),
+          ft.about ? el('p', {}, siteText(ft.about)) : '',
+          phone ? el('p', {}, '📞 Hotline: ', el('a', { href: `tel:${phone.replace(/[\s.]/g, '')}`, style: 'display:inline' }, phone)) : '',
+          ct.email ? el('p', {}, '✉️ ', el('a', { href: `mailto:${ct.email}`, style: 'display:inline' }, ct.email)) : '',
+          ct.address ? el('p', {}, '📍 ', ct.address) : '',
+          social.length ? el('div', { class: 'social' }, social.map(([n, u]) => el('a', { href: u, target: '_blank', rel: 'noopener' }, n))) : ''
         ),
         el(
           'div',
@@ -361,15 +465,13 @@ function renderFooter() {
           {},
           el('h4', {}, 'Hỗ trợ'),
           el('a', { href: '/tra-cuu.html' }, 'Tra cứu đơn hàng'),
-          el('a', { href: '/chinh-sach.html#giao-hang' }, 'Giao hàng & thanh toán'),
-          el('a', { href: '/chinh-sach.html#doi-tra' }, 'Đổi trả 30 ngày'),
-          el('a', { href: '/chinh-sach.html#size' }, 'Hướng dẫn chọn size')
+          (SITE.pages || []).filter((pg) => pg.footer).map((pg) => el('a', { href: pageUrl(pg.slug) }, pg.title))
         ),
         el(
           'div',
           {},
-          el('h4', {}, 'Nhận tin ưu đãi'),
-          el('p', {}, 'Lịch chạy, cung trek đẹp và mã giảm giá mỗi tháng.'),
+          el('h4', {}, ft.newsletterTitle || 'Nhận tin ưu đãi'),
+          ft.newsletterText ? el('p', {}, siteText(ft.newsletterText)) : '',
           el(
             'form',
             {
@@ -385,7 +487,8 @@ function renderFooter() {
           )
         )
       ),
-      el('div', { class: 'container copyright' }, `© ${new Date().getFullYear()} ${CONFIG.shopName}. Mặc bền – Đi xa.`)
+      el('div', { class: 'container copyright' },
+        `© ${new Date().getFullYear()} ${CONFIG.shopName}.`, ft.copyright ? ' ' + siteText(ft.copyright) : '')
     )
   );
 
@@ -420,10 +523,13 @@ function productCard(p) {
       el(
         'div',
         { class: 'tags' },
-        out ? el('span', { class: 'tag tag-out' }, 'Hết hàng') : '',
-        off ? el('span', { class: 'tag tag-sale' }, `-${off}%`) : '',
-        p.isNew ? el('span', { class: 'tag' }, 'Mới') : '',
-        p.bestseller ? el('span', { class: 'tag tag-hot' }, 'Bán chạy') : ''
+        // Tối đa 2 nhãn cho gọn
+        [
+          out ? el('span', { class: 'tag tag-out' }, 'Hết hàng') : null,
+          off ? el('span', { class: 'tag tag-sale' }, `-${off}%`) : null,
+          p.isNew ? el('span', { class: 'tag' }, 'Mới') : null,
+          p.bestseller ? el('span', { class: 'tag tag-hot' }, 'Bán chạy') : null,
+        ].filter(Boolean).slice(0, 2)
       )
     ),
       out ? '' : el('a', { href: url, class: 'btn btn-dark card-quick' },
@@ -469,6 +575,7 @@ const METHOD_LABEL = { cod: 'COD - Trả tiền khi nhận hàng', qr: 'Chuyển
 async function startPage({ needProducts = true } = {}) {
   try {
     CONFIG = await api('/api/config');
+    applySite(CONFIG.site);
     if (needProducts) PRODUCTS = await api('/api/products');
   } catch (e) {
     console.error(e);

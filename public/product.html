@@ -21,6 +21,7 @@
 
   <div id="site-footer"></div>
 
+  <script src="/js/site-rules.js"></script>
   <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
   <script>
@@ -115,18 +116,17 @@
             ),
             colors.length ? el('div', { class: 'opt-label' }, colorLabel) : '',
             colors.length ? colorWrap : '',
-            sizes.length ? el('div', { class: 'opt-label' }, sizeLabel, el('a', { href: '/chinh-sach.html#size', class: 'link-more', style: 'font-weight:500;font-size:14px' }, 'Bảng size')) : '',
+            sizes.length ? el('div', { class: 'opt-label' }, sizeLabel,
+              findPage(SITE.sizeGuidePage) ? el('a', { href: pageUrl(SITE.sizeGuidePage), class: 'link-more', style: 'font-weight:500;font-size:14px' }, 'Bảng size') : '') : '',
             sizes.length ? sizeWrap : '',
             el('div', { class: 'opt-label' }, 'Số lượng'),
             qtyWrap,
             stockNote,
             el('div', { class: 'buy-row' }, ...buyBtns),
-            el('div', { class: 'policy-box' },
-              el('div', {}, '🚚', el('span', {}, `Miễn phí ship đơn từ ${formatVND(CONFIG.freeShipFrom)}, giao 2–4 ngày toàn quốc`)),
-              el('div', {}, '💵', el('span', {}, 'Thanh toán COD hoặc quét mã QR – xác nhận tự động')),
-              el('div', {}, '🔁', el('span', {}, 'Đổi size miễn phí trong 30 ngày nếu chưa sử dụng'))
-            ),
-            el('div', { class: 'desc' }, el('h3', {}, 'Mô tả sản phẩm'), el('p', {}, p.description))
+            // Cam kết lấy từ Cài đặt web (giống trang chủ)
+            (SITE.perks || []).length ? el('div', { class: 'policy-box' }, ...SITE.perks.slice(0, 4).map((k) =>
+              el('div', {}, k.icon || '✔️', el('span', {}, el('b', {}, siteText(k.title)), k.text ? ' – ' + siteText(k.text) : '')))) : '',
+            p.description ? el('div', { class: 'desc' }, el('h3', {}, 'Mô tả sản phẩm'), renderRich(p.description)) : ''
           )
         )
       );

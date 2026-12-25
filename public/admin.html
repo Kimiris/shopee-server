@@ -14,6 +14,7 @@
       <nav class="admin-tabs" id="tabs" hidden>
         <button class="admin-tab" data-tab="orders">📦 Đơn hàng</button>
         <button class="admin-tab" data-tab="products">🏷️ Sản phẩm</button>
+        <button class="admin-tab" data-tab="site">⚙️ Cài đặt web</button>
       </nav>
       <div style="flex:1"></div>
       <button class="btn btn-outline btn-sm" id="logout" hidden>Đăng xuất</button>
@@ -22,8 +23,10 @@
 
   <main class="container" style="padding:28px 20px 64px" id="main"></main>
 
+  <script src="/js/site-rules.js"></script>
   <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
+  <script src="/js/admin-site.js"></script>
   <script>
     // Mật khẩu chỉ lưu tạm trong tab này, đóng tab là phải nhập lại
     const KEY = 'admin-pass';
@@ -255,7 +258,8 @@
     }
 
     // Thu nhỏ ảnh trên trình duyệt trước khi tải lên (tối đa 1200px, JPG)
-    async function resizeImage(file, max = 1200) {
+    // Thu nhỏ ảnh trước khi tải lên. Ảnh PNG (ví dụ logo nền trong suốt) giữ nguyên dạng PNG.
+    async function resizeImage(file, max = 1200, keepPng = false) {
       const url = URL.createObjectURL(file);
       try {
         const img = await new Promise((ok, bad) => {
@@ -269,6 +273,10 @@
         canvas.width = Math.round(img.naturalWidth * scale);
         canvas.height = Math.round(img.naturalHeight * scale);
         const ctx = canvas.getContext('2d');
+        if (keepPng) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          return canvas.toDataURL('image/png');
+        }
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -523,7 +531,7 @@
               field('Giá bán (đ) *', input('price', { type: 'number', min: 1000, step: 1000, inputmode: 'numeric', placeholder: '1890000' })),
               field('Giá gốc (đ)', input('oldPrice', { type: 'number', min: 0, step: 1000, inputmode: 'numeric', placeholder: 'Để trống nếu không giảm' }), 'Cao hơn giá bán thì hiện nhãn giảm giá')),
             variantPanel,
-            field('Hoạt động', el('div', { class: 'checks' },
+            field('Dòng sản phẩm', el('div', { class: 'checks' },
               ...ACTIVITIES.map((a) => el('label', { class: 'check' },
                 el('input', { type: 'checkbox', checked: d.activities.includes(a.id),
                   onchange: (e) => { d.activities = e.target.checked ? [...d.activities, a.id] : d.activities.filter((x) => x !== a.id); } }),
@@ -557,11 +565,20 @@
 
     // ======================= CHUNG =======================
 
+    // Tải ảnh lên server, trả về đường dẫn ảnh (dùng cho Cài đặt web)
+    async function uploadImage(file, max = 1600) {
+      if (!file.type.startsWith('image/')) throw new Error('Hãy chọn file ảnh (JPG, PNG).');
+      const dataUrl = await resizeImage(file, max, file.type === 'image/png');
+      const { url } = await adminApi('/api/admin/upload', { method: 'POST', body: JSON.stringify({ dataUrl }) });
+      return url;
+    }
+
     function showTab(name) {
       tab = name;
       tabsNav.querySelectorAll('.admin-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
       clearInterval(refreshTimer);
       if (name === 'products') loadProducts();
+      else if (name === 'site') renderSiteSettings(main, { adminApi, uploadImage });
       else load();
     }
     tabsNav.querySelectorAll('.admin-tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -572,7 +589,9 @@
         const orders = await adminApi('/api/admin/orders');
         logoutBtn.hidden = false;
         tabsNav.hidden = false;
-        if (tab === 'products') return showTab('products');
+        // Danh mục, dòng sản phẩm... lấy từ Cài đặt web
+        try { CONFIG = await api('/api/config'); applySite(CONFIG.site); } catch {}
+        if (tab !== 'orders') return showTab(tab);
         tabsNav.querySelectorAll('.admin-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'orders'));
         renderOrders(orders);
         // Tự làm mới mỗi 20 giây để thấy đơn mới / đơn vừa chuyển khoản
