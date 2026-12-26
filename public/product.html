@@ -139,10 +139,11 @@
             el('div', { class: 'buy-row' }, ...buyBtns),
             // Cam kết lấy từ Cài đặt web (giống trang chủ)
             (SITE.perks || []).length ? el('div', { class: 'policy-box' }, ...SITE.perks.slice(0, 4).map((k) =>
-              el('div', {}, k.icon || '✔️', el('span', {}, el('b', {}, siteText(k.title)), k.text ? ' – ' + siteText(k.text) : '')))) : '',
-            p.description ? el('div', { class: 'desc' }, el('h3', {}, 'Mô tả sản phẩm'), renderRich(p.description)) : ''
+              el('div', {}, k.icon || '✔️', el('span', {}, el('b', {}, siteText(k.title)), k.text ? ' – ' + siteText(k.text) : '')))) : ''
           )
-        )
+        ),
+        // Mô tả: khối riêng rộng hết trang, chữ ở giữa (không dồn vào cột phải)
+        p.description ? el('div', { class: 'pdp-desc' }, el('div', { class: 'desc' }, el('h2', {}, 'Mô tả sản phẩm'), renderRich(p.description))) : ''
       );
       if (color && colors[0].image) gallery.showImage(colors[0].image);
       draw();
