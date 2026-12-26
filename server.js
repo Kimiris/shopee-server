@@ -252,8 +252,7 @@ function publicConfig(site = getSite()) {
   };
 }
 app.get('/api/config', (req, res) => {
-  // usedCategories: danh mục đang có sản phẩm (để ẩn danh mục trống ở menu, chân trang, trang chủ)
-  res.json({ ...publicConfig(), usedCategories: [...new Set(getProducts().map((p) => p.category))] });
+  res.json(publicConfig());
 });
 
 // Danh sách sản phẩm
