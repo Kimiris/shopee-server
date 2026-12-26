@@ -67,6 +67,15 @@ app.use((req, res, next) =>
 // SEO: các trang HTML được điền sẵn tiêu đề, mô tả, ảnh chia sẻ và mã theo dõi (xem seo.js)
 app.set('trust proxy', true); // Railway đứng trước web, để biết đúng tên miền + https
 
+// Luôn dùng https (có ổ khóa): ai vào bằng http trên tên miền thật thì chuyển sang https.
+// Railway / Cloudflare báo giao thức gốc qua header x-forwarded-proto. Máy cá nhân (localhost) không chuyển.
+app.use((req, res, next) => {
+  const host = String(req.hostname || '').toLowerCase();
+  const local = !host || host === 'localhost' || /^(127\.|10\.|192\.168\.|\[?::1)/.test(host) || !host.includes('.');
+  if (local || req.protocol === 'https' || !['GET', 'HEAD'].includes(req.method) || req.path.startsWith('/api/')) return next();
+  res.redirect(301, `https://${req.get('host')}${req.originalUrl}`);
+});
+
 // Một địa chỉ chính: nếu SITE_URL là https://www.ten-mien.vn thì người vào ten-mien.vn (hoặc ngược lại)
 // được chuyển sang địa chỉ chính, để Google không thấy 2 web trùng nhau. Chỉ áp dụng cho trang xem (GET),
 // không đụng tới webhook / API (SePay gửi POST tới tên miền nào cũng vẫn nhận).
