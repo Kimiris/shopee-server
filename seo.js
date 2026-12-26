@@ -97,6 +97,16 @@ const fillVars = (text, site) => String(text || '')
   .replace(/\{phi_ship\}/g, `${Number(site.shipping.fee || 0).toLocaleString('vi-VN')}₫`)
   .replace(/\{hotline\}/g, site.contact.hotline || '');
 
+// Đọc câu hỏi – trả lời trong mục "## Câu hỏi thường gặp" của trang thông tin
+function pageFaq(text) {
+  const sec = String(text || '').replace(/\r/g, '').split(/^##\s+/m).find((x) => /^[^\n]*(câu hỏi thường gặp|hỏi đáp|faq)/i.test(x));
+  if (!sec) return [];
+  return sec.split(/^###\s+/m).slice(1).map((blk) => {
+    const [q, ...rest] = blk.split('\n');
+    return { q: plain(q, 200), a: plain(rest.join('\n'), 1000) };
+  }).filter((x) => x.q && x.a).slice(0, 20);
+}
+
 // ---------- Thông tin SEO cho từng trang ----------
 function pageMeta(file, req, ctx) {
   const { site, products, imagesOf, posts } = ctx;
@@ -289,6 +299,12 @@ function pageMeta(file, req, ctx) {
       m.url = base + urls.page(pg.slug);
       const img = String(pg.content).match(/!\[[^\]]*\]\(([^)\s]+)\)/);
       if (img) m.image = img[1];
+      // Phần "## Câu hỏi thường gặp" (### câu hỏi + đoạn trả lời) → dữ liệu FAQPage cho Google / AI
+      const faq = pageFaq(fillVars(pg.content, site));
+      if (faq.length) m.jsonld.push({
+        '@context': 'https://schema.org', '@type': 'FAQPage',
+        mainEntity: faq.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })),
+      });
     }
   } else {
     const titles = { 'checkout.html': 'Thanh toán', 'order.html': 'Đơn hàng', 'tra-cuu.html': 'Tra cứu đơn hàng', 'chinh-sach.html': 'Chính sách', 'admin.html': 'Quản lý' };

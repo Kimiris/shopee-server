@@ -888,6 +888,33 @@ app.use((req, res) => {
   }
 }
 
+// Nội dung soạn sẵn cho trang thông tin (noi-dung-them/trang.json): THÊM vào cuối trang, một lần,
+// không sửa phần chủ shop đã viết. Trang đã có đoạn "neuChuaCo" (vd: Câu hỏi thường gặp) thì bỏ qua.
+{
+  const src = path.join(__dirname, 'noi-dung-them', 'trang.json');
+  const doneFile = path.join(DATA_DIR, 'trang-da-them.json');
+  if (fs.existsSync(src) && fs.existsSync(SITE_FILE)) {
+    try {
+      const items = JSON.parse(fs.readFileSync(src, 'utf8'));
+      const done = readJson(doneFile, []);
+      const raw = readJson(SITE_FILE, {});
+      let changed = false;
+      for (const it of items) {
+        const key = `${it.slug}:${String(it.them || '').length}`;
+        const pg = (raw.pages || []).find((x) => x.slug === it.slug);
+        if (!pg || done.includes(key)) continue;
+        if (!(it.neuChuaCo && String(pg.content || '').includes(it.neuChuaCo))) {
+          const next = `${String(pg.content || '').trimEnd()}\n\n${it.them}`;
+          if (next.length <= 30000) { pg.content = next; changed = true; }
+        }
+        done.push(key);
+      }
+      writeJson(doneFile, done);
+      if (changed) { writeJson(SITE_FILE, raw); console.log('[nội dung] Đã thêm FAQ vào trang thông tin.'); }
+    } catch (e) { console.error('[nội dung] Lỗi trang:', e.message); }
+  }
+}
+
 app.listen(PORT, () => {
   console.log(`✅ ${SHOP.name} đang chạy tại http://localhost:${PORT}`);
   if (!QR_ENABLED) console.log('ℹ️  Chưa điền BANK_ID / BANK_ACCOUNT_NO trong .env nên tạm tắt thanh toán QR.');
