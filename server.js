@@ -558,6 +558,11 @@ function cleanProduct(body) {
     color,
     description: String(body.description || '').trim().slice(0, 3000),
   };
+  // Câu hỏi thường gặp (hiện dưới mô tả + dữ liệu FAQPage cho Google/AI)
+  const faq = (Array.isArray(body.faq) ? body.faq : [])
+    .map((x) => ({ q: String((x && x.q) || '').trim().slice(0, 200), a: String((x && x.a) || '').trim().slice(0, 1000) }))
+    .filter((x) => x.q && x.a).slice(0, 10);
+  if (faq.length) product.faq = faq;
   if (oldPrice) product.oldPrice = oldPrice;
   if (v.colors.length) product.colors = v.colors;
   if (v.stockBy) product.stockBy = v.stockBy;

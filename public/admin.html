@@ -298,6 +298,8 @@
         : { name: '', category: CATEGORIES[0].id, activities: [], price: '', oldPrice: '', stock: 10, sizes: [], isNew: true, bestseller: false, emoji: '📦', color: '#f2f2f0', description: '', images: [] };
       const MAX_IMAGES = 10;
       d.colors = (p?.colors || []).map((c) => ({ ...c }));
+      // Câu hỏi thường gặp: soạn dạng chữ "H: … / Đ: …", lưu thành danh sách
+      d.faqText = (p?.faq || []).map((x) => `H: ${x.q}\nĐ: ${x.a}`).join('\n\n');
       d.variantStock = Boolean(p?.stockBy);
       d.stockBy = { ...(p?.stockBy || {}) };
       d.sizesText = (d.sizes || []).join(', ');
@@ -360,6 +362,19 @@
       drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('drag'); handleFiles(e.dataTransfer.files); });
       fileInput.addEventListener('change', () => { const f = [...fileInput.files]; fileInput.value = ''; handleFiles(f); });
 
+      // "H: câu hỏi / Đ: trả lời" → [{ q, a }]; trả lời có thể nhiều dòng
+      const parseFaq = (text) => {
+        const out = [];
+        for (const line of String(text || '').split('\n')) {
+          const t = line.trim();
+          const m = t.match(/^(H|Hỏi|Q)\s*[:.]\s*(.*)$/i);
+          const n = t.match(/^(Đ|Đáp|Trả lời|A)\s*[:.]\s*(.*)$/i);
+          if (m) out.push({ q: m[2], a: '' });
+          else if (n && out.length) out[out.length - 1].a += (out[out.length - 1].a ? '\n' : '') + n[2];
+          else if (t && out.length) { const last = out[out.length - 1]; if (last.a) last.a += '\n' + t; else last.q += ' ' + t; }
+        }
+        return out.filter((x) => x.q.trim() && x.a.trim()).slice(0, 10);
+      };
       const field = (label, input, hint) =>
         el('div', { class: 'field' }, el('label', {}, label), input, hint ? el('small', {}, hint) : '');
       const input = (key, attrs = {}) =>
@@ -532,6 +547,8 @@
             variantStock: d.variantStock,
             stockBy: d.variantStock ? d.stockBy : undefined,
           };
+          body.faq = parseFaq(d.faqText);
+          delete body.faqText;
           delete body.sizesText;
           delete body.image;
           delete body.id;
@@ -582,7 +599,9 @@
             field('Nhãn', el('div', { class: 'checks' },
               el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: d.isNew, onchange: (e) => { d.isNew = e.target.checked; } }), 'Hàng mới'),
               el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: d.bestseller, onchange: (e) => { d.bestseller = e.target.checked; } }), 'Bán chạy'))),
-            field('Mô tả', el('textarea', { rows: 5, maxlength: 3000, placeholder: 'Chất liệu, tính năng, phù hợp cung đường nào…', oninput: (e) => { d.description = e.target.value; } }, d.description))
+            field('Mô tả', el('textarea', { rows: 5, maxlength: 3000, placeholder: 'Chất liệu, tính năng, phù hợp cung đường nào…', oninput: (e) => { d.description = e.target.value; } }, d.description)),
+            field('Câu hỏi thường gặp (FAQ)', el('textarea', { rows: 6, placeholder: 'H: Mũ có giặt máy được không?\nĐ: Được, nên cho vào túi giặt…\n\nH: Câu hỏi thứ hai?\nĐ: Trả lời…', oninput: (e) => { d.faqText = e.target.value; } }, d.faqText),
+              'Mỗi câu: dòng "H:" là câu hỏi, dòng "Đ:" là trả lời. Tối đa 10 câu. Hiện dưới mô tả và giúp Google, ChatGPT trích dẫn shop.')
           )
         ),
         el('div', { class: 'modal-foot' },
