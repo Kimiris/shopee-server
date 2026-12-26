@@ -66,6 +66,20 @@ app.use((req, res, next) =>
 
 // SEO: các trang HTML được điền sẵn tiêu đề, mô tả, ảnh chia sẻ và mã theo dõi (xem seo.js)
 app.set('trust proxy', true); // Railway đứng trước web, để biết đúng tên miền + https
+
+// Một địa chỉ chính: nếu SITE_URL là https://www.ten-mien.vn thì người vào ten-mien.vn (hoặc ngược lại)
+// được chuyển sang địa chỉ chính, để Google không thấy 2 web trùng nhau. Chỉ áp dụng cho trang xem (GET),
+// không đụng tới webhook / API (SePay gửi POST tới tên miền nào cũng vẫn nhận).
+app.use((req, res, next) => {
+  const site = (process.env.SITE_URL || '').trim().replace(/\/+$/, '');
+  const m = site.match(/^(https?):\/\/([^/:\s]+)$/i);
+  if (!m || !['GET', 'HEAD'].includes(req.method) || req.path.startsWith('/api/')) return next();
+  const want = m[2].toLowerCase();
+  const host = String(req.hostname || '').toLowerCase();
+  const bare = (h) => h.replace(/^www\./, '');
+  if (host && host !== want && bare(host) === bare(want)) return res.redirect(301, site + req.originalUrl);
+  next();
+});
 const seoCtx = () => {
   const products = getProducts();
   return { products, site: getSite(products), imagesOf, posts: publishedPosts(getPosts()) };
