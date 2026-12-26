@@ -190,6 +190,11 @@ function pageMeta(file, req, ctx) {
           { '@type': 'ListItem', position: cat ? 3 : 2, name: p.name, item: m.url },
         ],
       });
+      // Câu hỏi thường gặp → FAQPage (Google, ChatGPT, Gemini đọc được dạng hỏi–đáp)
+      if ((p.faq || []).length) m.jsonld.push({
+        '@context': 'https://schema.org', '@type': 'FAQPage',
+        mainEntity: p.faq.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })),
+      });
     }
   } else if (file === 'blog.html') {
     const topic = String(q['chu-de'] || '').slice(0, 40);

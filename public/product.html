@@ -143,7 +143,9 @@
           )
         ),
         // Mô tả: khối riêng rộng hết trang, chữ ở giữa (không dồn vào cột phải)
-        p.description ? el('div', { class: 'pdp-desc' }, el('div', { class: 'desc' }, el('h2', {}, 'Mô tả sản phẩm'), renderRich(p.description))) : ''
+        p.description ? el('div', { class: 'pdp-desc' }, el('div', { class: 'desc' }, el('h2', {}, 'Mô tả sản phẩm'), renderRich(p.description))) : '',
+        (p.faq || []).length ? el('div', { class: 'pdp-desc pdp-faq' }, el('div', { class: 'desc' }, el('h2', {}, 'Câu hỏi thường gặp'),
+          ...p.faq.map((x, i) => el('details', { class: 'faq-item', open: i === 0 }, el('summary', {}, x.q), el('p', {}, x.a))))) : ''
       );
       if (color && colors[0].image) gallery.showImage(colors[0].image);
       draw();
