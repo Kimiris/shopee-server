@@ -85,6 +85,16 @@ app.get('/feed.xml', (req, res) => res.type('application/xml').send(seo.feedXml(
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Địa chỉ ngắn, không cần ".html": /admin, /quan-ly, /blog, /san-pham… (không phân biệt hoa thường)
+const PAGE_ALIASES = { 'quan-ly': 'admin', 'quanly': 'admin', 'login': 'admin', 'dang-nhap': 'admin', 'gio-hang': 'checkout', 'thanh-toan': 'checkout' };
+app.get(/^\/([A-Za-z0-9-]+)(?:\.html)?\/?$/, (req, res, next) => {
+  const raw = req.params[0].toLowerCase();
+  const name = PAGE_ALIASES[raw] || raw;
+  if (`/${name}.html` === req.path || !seo.PAGES[`${name}.html`] && !fs.existsSync(path.join(__dirname, 'public', `${name}.html`))) return next();
+  const q = req.originalUrl.indexOf('?');
+  res.redirect(301, `/${name}.html${q >= 0 ? req.originalUrl.slice(q) : ''}`);
+});
+
 // Ảnh sản phẩm tải lên được lưu cùng ổ đĩa dữ liệu
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -689,6 +699,14 @@ app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), (req, res) =
   const file = `${crypto.randomBytes(8).toString('hex')}.${type.ext}`;
   fs.writeFileSync(path.join(UPLOAD_DIR, file), buf);
   res.status(201).json({ url: `/uploads/${file}` });
+});
+
+// Không tìm thấy: API trả JSON, trang web trả trang báo lỗi dễ hiểu
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Không tìm thấy' });
+  res.status(404).type('html').send(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Không tìm thấy trang</title>
+<style>body{font-family:system-ui,sans-serif;background:#f6f5f1;color:#15171a;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:20px}a{display:inline-block;margin:6px;padding:12px 20px;border-radius:999px;background:#ff6b1a;color:#fff;text-decoration:none;font-weight:700}a.o{background:#fff;color:#15171a;border:2px solid #15171a}</style></head>
+<body><div><div style="font-size:56px">🧭</div><h1>Không tìm thấy trang này</h1><p>Địa chỉ có thể bị gõ sai hoặc trang đã được đổi.</p><a href="/">Về trang chủ</a><a class="o" href="/san-pham.html">Xem sản phẩm</a></div></body></html>`);
 });
 
 app.listen(PORT, () => {
