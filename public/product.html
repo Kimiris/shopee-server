@@ -13,6 +13,12 @@
     <div class="breadcrumb" style="margin-top:20px" id="crumb"></div>
     <div id="pdp"></div>
 
+    <!-- Đánh giá của khách (chủ shop duyệt rồi mới hiện) -->
+    <section class="section reviews-section" style="padding-top:0" id="reviews-section" hidden>
+      <div class="section-head"><div><h2>Đánh giá từ khách</h2></div></div>
+      <div id="reviews"></div>
+    </section>
+
     <section class="section" style="padding-top:0">
       <div class="section-head"><h2>Có thể bạn cũng cần</h2></div>
       <div class="grid" id="related"></div>
@@ -73,7 +79,7 @@
             type: 'button', class: 'swatch' + (c.name === color ? ' active' : '') + (none ? ' out' : ''),
             title: c.name + (none ? ' (hết hàng)' : ''), 'aria-label': c.name, 'aria-pressed': String(c.name === color),
             onclick: () => { color = c.name; if (c.image) gallery.showImage(c.image); draw(); },
-          }, c.image ? el('img', { class: 'swatch-img', src: c.image, alt: '' }) : el('span', { class: 'swatch-dot', style: `background:${c.hex}` }), el('span', { class: 'swatch-name' }, c.name));
+          }, c.image ? el('img', { class: 'swatch-img', src: imgSrc(c.image, 200), alt: c.name }) : el('span', { class: 'swatch-dot', style: `background:${c.hex}` }), el('span', { class: 'swatch-name' }, c.name));
         }));
         sizeLabel.textContent = size ? `Size: ${size}` : 'Chọn size';
         sizeWrap.replaceChildren(...sizes.map((s) => {
@@ -110,11 +116,13 @@
         el('button', { class: 'btn btn-primary', onclick: () => { if (addToCart()) navigate('/checkout.html'); } }, 'Mua ngay')
       );
 
+      const ratingLine = el('a', { href: '#reviews-section', class: 'rating-line', hidden: true });
       box.replaceChildren(
         el('div', { class: 'pdp' },
           gallery,
           el('div', {},
             el('h1', {}, p.name),
+            ratingLine,
             el('div', { class: 'price' },
               el('span', { class: 'price-now' }, formatVND(p.price)),
               off ? el('span', { class: 'price-old' }, formatVND(p.oldPrice)) : '',
@@ -138,6 +146,55 @@
       );
       if (color && colors[0].image) gallery.showImage(colors[0].image);
       draw();
+
+      // ----- Đánh giá -----
+      const stars = (n) => el('span', { class: 'stars', 'aria-label': `${n} trên 5 sao` }, '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n)));
+      function reviewForm() {
+        let rating = 5;
+        const starBtns = [1, 2, 3, 4, 5].map((n) => el('button', { type: 'button', class: 'star-btn', 'aria-label': `${n} sao`, onclick: () => { rating = n; paint(); } }, '★'));
+        const paint = () => starBtns.forEach((b, i) => b.classList.toggle('on', i < rating));
+        paint();
+        const name = el('input', { required: true, maxlength: 40, placeholder: 'Tên của bạn *' });
+        const phone = el('input', { maxlength: 15, inputmode: 'tel', placeholder: 'Số điện thoại (không hiện công khai)' });
+        const text = el('textarea', { required: true, rows: 3, maxlength: 1000, placeholder: 'Bạn thấy sản phẩm thế nào? Size, chất liệu, dùng ở cung đường nào… *' });
+        const trap = el('input', { name: 'website', tabindex: '-1', autocomplete: 'off', class: 'hp-field', 'aria-hidden': 'true' });
+        const btn = el('button', { class: 'btn btn-primary' }, 'Gửi đánh giá');
+        const form = el('form', { class: 'review-form', onsubmit: async (e) => {
+          e.preventDefault();
+          btn.disabled = true;
+          try {
+            await api('/api/reviews', { method: 'POST', body: JSON.stringify({ productId: p.id, rating, name: name.value, phone: phone.value, text: text.value, website: trap.value }) });
+            form.replaceChildren(el('p', { class: 'review-thanks' }, '🙏 Cảm ơn bạn! Đánh giá sẽ hiện sau khi shop xem qua.'));
+          } catch (err) { toast(err.message); btn.disabled = false; }
+        } },
+          el('b', {}, 'Viết đánh giá của bạn'),
+          el('div', { class: 'star-pick' }, ...starBtns),
+          el('div', { class: 'two' }, name, phone), text, trap, btn);
+        return form;
+      }
+      api(`/api/reviews?product=${encodeURIComponent(p.id)}`).then(({ count, avg, reviews }) => {
+        const sec = document.getElementById('reviews-section');
+        sec.hidden = false;
+        if (count) {
+          ratingLine.hidden = false;
+          ratingLine.replaceChildren(stars(avg), ` ${avg.toLocaleString('vi-VN')} · ${count} đánh giá`);
+        }
+        let open = false;
+        const formBox = el('div');
+        const toggle = el('button', { class: 'btn btn-outline btn-sm', onclick: () => {
+          open = !open; formBox.replaceChildren(open ? reviewForm() : ''); toggle.textContent = open ? 'Đóng' : '✍️ Viết đánh giá';
+        } }, '✍️ Viết đánh giá');
+        document.getElementById('reviews').replaceChildren(
+          el('div', { class: 'review-summary' },
+            count ? el('div', { class: 'review-score' }, el('b', {}, avg.toLocaleString('vi-VN')), stars(avg), el('small', {}, `${count} đánh giá`))
+              : el('p', { class: 'muted' }, 'Chưa có đánh giá nào. Bạn đã dùng sản phẩm này? Chia sẻ để người sau chọn dễ hơn nhé!'),
+            toggle),
+          formBox,
+          el('div', { class: 'review-list' }, ...reviews.map((r) => el('div', { class: 'review' },
+            el('div', { class: 'review-head' }, el('b', {}, r.name), stars(r.rating),
+              el('small', {}, new Date(r.createdAt).toLocaleDateString('vi-VN'))),
+            r.text ? el('p', {}, r.text) : ''))));
+      }).catch(() => {});
 
       // Sản phẩm liên quan: cùng hoạt động, khác sản phẩm này
       const related = PRODUCTS.filter(
