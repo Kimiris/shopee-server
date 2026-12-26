@@ -14,6 +14,7 @@
       <nav class="admin-tabs" id="tabs" hidden>
         <button class="admin-tab" data-tab="orders">📦 Đơn hàng</button>
         <button class="admin-tab" data-tab="products">🏷️ Sản phẩm</button>
+        <button class="admin-tab" data-tab="reviews">⭐ Đánh giá &amp; Email</button>
         <button class="admin-tab" data-tab="blog">📝 Blog</button>
         <button class="admin-tab" data-tab="site">⚙️ Cài đặt web</button>
       </nav>
@@ -29,6 +30,7 @@
   <script src="/js/common.js"></script>
   <script src="/js/admin-site.js"></script>
   <script src="/js/admin-blog.js"></script>
+  <script src="/js/admin-reviews.js"></script>
   <script>
     // Mật khẩu chỉ lưu tạm trong tab này, đóng tab là phải nhập lại
     const KEY = 'admin-pass';
@@ -212,7 +214,7 @@
                 el('tbody', {}, ...list.map((p) =>
                   el('tr', {},
                     el('td', {}, el('div', { class: 'prod-cell' },
-                      el('div', { class: 'thumb', style: `background:${p.color}` }, productVisual(p)),
+                      el('div', { class: 'thumb', style: `background:${p.color}` }, productVisual(p, 200)),
                       el('div', {},
                         el('b', {}, p.name),
                         el('div', { style: 'display:flex;gap:4px;margin-top:4px;flex-wrap:wrap' },
@@ -620,6 +622,7 @@
       clearInterval(refreshTimer);
       if (name === 'products') loadProducts();
       else if (name === 'site') renderSiteSettings(main, { adminApi, uploadImage });
+      else if (name === 'reviews') renderReviewsAdmin(main, { adminApi });
       else if (name === 'blog') { blogEditing = null; renderBlogAdmin(main, { adminApi, uploadImage }); }
       else load();
     }

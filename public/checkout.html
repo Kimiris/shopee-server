@@ -78,7 +78,7 @@
         document.getElementById('lines').replaceChildren(
           ...lines.map((l) =>
             el('div', { class: 'line-item' },
-              el('div', { class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product)),
+              el('div', { class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product, 200)),
               el('div', { class: 'line-info' },
                 el('b', {}, l.product.name),
                 el('small', {}, `${variantLabel(l) || 'Số lượng'} × ${l.qty}`),

@@ -10,6 +10,8 @@ const express = require('express');
 const { checkVariant, checkStock, applyStock, cleanVariants, colorImages } = require('./public/js/variants.js');
 const seo = require('./seo');
 const createTelegram = require('./telegram');
+const images = require('./images');
+const createReviews = require('./reviews');
 const {
   mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, cleanSite, cleanPost, postImages, postSummary, publishedPosts,
 } = require('./public/js/site-rules.js');
@@ -91,7 +93,7 @@ app.use((req, res, next) => {
 });
 const seoCtx = () => {
   const products = getProducts();
-  return { products, site: getSite(products), imagesOf, posts: publishedPosts(getPosts()) };
+  return { products, site: getSite(products), imagesOf, posts: publishedPosts(getPosts()), reviewSummary: (id) => reviews.summary(id) };
 };
 app.get(['/', '/*.html'], (req, res, next) => {
   const file = req.path === '/' ? 'index.html' : req.path.slice(1);
@@ -122,6 +124,8 @@ app.get(/^\/([A-Za-z0-9-]+)(?:\.html)?\/?$/, (req, res, next) => {
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
+// Ảnh nhỏ cho thẻ sản phẩm, ảnh thu nhỏ: /img/200|400|800/<file> (tự nén, xem images.js)
+app.get('/img/:w/:file', images.thumbHandler(UPLOAD_DIR, path.join(DATA_DIR, 'cache')));
 
 // ---------------- Hàm tiện ích ----------------
 
@@ -146,6 +150,7 @@ const saveOrders = (orders) => writeJson(ORDERS_FILE, orders);
 const saveProducts = (products) => writeJson(PRODUCTS_FILE, products);
 const getPosts = () => readJson(POSTS_FILE, []);
 const savePosts = (posts) => writeJson(POSTS_FILE, posts);
+const reviews = createReviews({ dataDir: DATA_DIR, readJson, writeJson });
 
 // Cài đặt web = nội dung mặc định (data/site.json trong code) + phần chủ shop đã sửa.
 // Mục nào chưa sửa thì lấy từ .env (tên shop, hotline, Zalo, phí ship).
@@ -247,12 +252,16 @@ function publicConfig(site = getSite()) {
   };
 }
 app.get('/api/config', (req, res) => {
-  res.json(publicConfig());
+  // usedCategories: danh mục đang có sản phẩm (để ẩn danh mục trống ở menu, chân trang, trang chủ)
+  res.json({ ...publicConfig(), usedCategories: [...new Set(getProducts().map((p) => p.category))] });
 });
 
 // Danh sách sản phẩm
+// Nhãn "Mới" tự hết sau 30 ngày kể từ lúc bật (newSince)
+const NEW_DAYS = 30;
+const stillNew = (p) => Boolean(p.isNew) && (!p.newSince || Date.now() - Date.parse(p.newSince) < NEW_DAYS * 864e5);
 app.get('/api/products', (req, res) => {
-  res.json(getProducts());
+  res.json(getProducts().map((p) => (p.isNew && !stillNew(p) ? { ...p, isNew: false } : p)));
 });
 
 // Tạo đơn hàng mới
@@ -602,7 +611,7 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
     const data = cleanProduct(req.body || {});
     let id = slugify(data.name);
     for (let i = 2; products.some((p) => p.id === id); i++) id = `${slugify(data.name)}-${i}`;
-    const product = { id, ...data };
+    const product = { id, ...data, ...(data.isNew ? { newSince: new Date().toISOString() } : {}) };
     products.unshift(product); // sản phẩm mới lên đầu danh sách
     saveProducts(products);
     console.log(`➕ Thêm sản phẩm ${id}`);
@@ -617,7 +626,11 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
     const i = products.findIndex((p) => p.id === req.params.id);
     if (i < 0) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
     const oldImages = imagesOf(products[i]);
-    products[i] = { id: products[i].id, ...cleanProduct(req.body || {}) };
+    const data = cleanProduct(req.body || {});
+    const was = products[i];
+    // Giữ ngày bắt đầu "Mới" nếu nhãn vẫn còn hiệu lực; bật lại thì tính lại 30 ngày từ hôm nay
+    const newSince = data.isNew ? (stillNew(was) && was.newSince) || new Date().toISOString() : undefined;
+    products[i] = { id: was.id, ...data, ...(newSince ? { newSince } : {}) };
     saveProducts(products);
     removeUnusedImages(oldImages, products);
     res.json(products[i]);
@@ -712,15 +725,24 @@ app.delete(`${POSTS_PATH}/:id`, requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), (req, res) => {
+// ---------------- Đánh giá sản phẩm & email nhận tin (xem reviews.js) ----------------
+const escHtml = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+reviews.routes(app, {
+  requireAdmin, sendError, getProducts,
+  onNewReview: (r, p) => telegram.notify(`⭐ <b>Đánh giá mới chờ duyệt</b>\n${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} – ${escHtml(r.name)}\n<i>${escHtml(p.name)}</i>\n${escHtml(r.text.slice(0, 300))}\n\nDuyệt trong trang quản lý → ⭐ Đánh giá & Email.`),
+});
+
+app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), async (req, res) => {
   const m = String(req.body?.dataUrl || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
   if (!m) return res.status(400).json({ error: 'Chỉ nhận ảnh JPG, PNG hoặc WEBP.' });
   const buf = Buffer.from(m[2], 'base64');
   const type = IMAGE_TYPES[m[1]];
   if (!type.check(buf)) return res.status(400).json({ error: 'File không phải ảnh hợp lệ.' });
   if (buf.length > 5 * 1024 * 1024) return res.status(400).json({ error: 'Ảnh quá lớn (tối đa 5MB).' });
-  const file = `${crypto.randomBytes(8).toString('hex')}.${type.ext}`;
-  fs.writeFileSync(path.join(UPLOAD_DIR, file), buf);
+  // Tự nén: thu về tối đa 1600px, JPEG 80% (ảnh trong suốt → WEBP)
+  const small = await images.optimizeUpload(buf, type.ext);
+  const file = `${crypto.randomBytes(8).toString('hex')}.${small.ext}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, file), small.buf);
   res.status(201).json({ url: `/uploads/${file}` });
 });
 
@@ -732,8 +754,19 @@ app.use((req, res) => {
 <body><div><div style="font-size:56px">🧭</div><h1>Không tìm thấy trang này</h1><p>Địa chỉ có thể bị gõ sai hoặc trang đã được đổi.</p><a href="/">Về trang chủ</a><a class="o" href="/san-pham.html">Xem sản phẩm</a></div></body></html>`);
 });
 
+// Sản phẩm cũ đang gắn "Mới" mà chưa có ngày bắt đầu: tính từ hôm nay
+{
+  const ps = getProducts();
+  if (ps.some((p) => p.isNew && !p.newSince)) {
+    const now = new Date().toISOString();
+    saveProducts(ps.map((p) => (p.isNew && !p.newSince ? { ...p, newSince: now } : p)));
+  }
+}
+
 app.listen(PORT, () => {
   console.log(`✅ ${SHOP.name} đang chạy tại http://localhost:${PORT}`);
   if (!QR_ENABLED) console.log('ℹ️  Chưa điền BANK_ID / BANK_ACCOUNT_NO trong .env nên tạm tắt thanh toán QR.');
   if (!process.env.SEPAY_API_KEY) console.log('ℹ️  Chưa điền SEPAY_API_KEY nên chưa tự xác nhận chuyển khoản.');
+  // Nén lại ảnh cũ (chạy nền, mỗi ảnh một lần)
+  setTimeout(() => images.optimizeExisting(UPLOAD_DIR).catch((e) => console.warn('[ảnh]', e.message)), 5000);
 });

@@ -113,6 +113,8 @@ function pageMeta(file, req, ctx) {
       m.url = base + '/san-pham.html';
     } else if (cat || line) {
       const it = cat || line;
+      // Danh mục / dòng chưa có sản phẩm nào: không cho Google lập chỉ mục trang rỗng
+      if (!products.some((p) => (cat ? p.category === cat.id : (p.activities || []).includes(line.id)))) m.index = false;
       m.title = withName(cat ? it.name : `Phụ kiện ${it.name.toLowerCase()}`);
       if (it.seoText) m.description = plain(it.seoText);
       else if (it.desc) m.description = plain(`${it.name}: ${it.desc}. ${m.description}`);
@@ -150,6 +152,17 @@ function pageMeta(file, req, ctx) {
         brand: { '@type': 'Brand', name },
         ...(cat ? { category: cat.name } : {}),
         offers: offer,
+        // Điểm đánh giá: chỉ từ đánh giá đã duyệt
+        ...(() => {
+          const r = ctx.reviewSummary ? ctx.reviewSummary(p.id) : { count: 0 };
+          return r.count ? {
+            aggregateRating: { '@type': 'AggregateRating', ratingValue: r.avg, reviewCount: r.count, bestRating: 5, worstRating: 1 },
+            review: r.list.slice(0, 5).map((x) => ({
+              '@type': 'Review', author: { '@type': 'Person', name: x.name }, datePublished: String(x.createdAt).slice(0, 10),
+              reviewBody: plain(x.text, 500), reviewRating: { '@type': 'Rating', ratingValue: x.rating, bestRating: 5 },
+            })),
+          } : {};
+        })(),
       }, {
         '@context': 'https://schema.org', '@type': 'BreadcrumbList',
         itemListElement: [
@@ -311,8 +324,10 @@ function sitemapXml(req, ctx) {
   const urls = [
     { loc: base + '/', pri: '1.0' },
     { loc: base + '/san-pham.html', pri: '0.8' },
-    ...site.lines.map((l) => ({ loc: `${base}/san-pham.html?act=${encodeURIComponent(l.id)}`, pri: '0.8' })),
-    ...site.categories.map((c) => ({ loc: `${base}/san-pham.html?cat=${encodeURIComponent(c.id)}`, pri: '0.8' })),
+    // Chỉ gửi Google các dòng / danh mục đang có sản phẩm
+    ...site.lines.filter((l) => products.some((p) => (p.activities || []).includes(l.id)))
+      .map((l) => ({ loc: `${base}/san-pham.html?act=${encodeURIComponent(l.id)}`, pri: '0.8' })),
+    ...site.categories.filter((c) => products.some((p) => p.category === c.id)).map((c) => ({ loc: `${base}/san-pham.html?cat=${encodeURIComponent(c.id)}`, pri: '0.8' })),
     ...products.map((p) => ({
       loc: `${base}/product.html?id=${encodeURIComponent(p.id)}`, pri: '0.9', lastmod: p.updatedAt || p.createdAt,
       images: imagesOf(p).map((x) => absUrl(base, x)).filter(Boolean).slice(0, 10),

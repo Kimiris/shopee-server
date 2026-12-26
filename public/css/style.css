@@ -898,3 +898,37 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .footer .logo-name { white-space: normal; }
 .footer-grid > * { min-width: 0; }
 @media (max-width: 760px) { .footer-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Đánh giá sản phẩm ---------- */
+.rating-line { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--muted); margin: -6px 0 10px; }
+.stars { color: var(--yellow); letter-spacing: 1px; }
+.review-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--sand); }
+.review-score { display: flex; align-items: center; gap: 10px; }
+.review-score b { font-size: 32px; }
+.review-score .stars { font-size: 20px; }
+.review-score small { color: var(--muted); }
+.review-form { display: grid; gap: 10px; margin-top: 14px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); }
+.review-form input, .review-form textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.review-form .btn { justify-self: start; }
+.star-pick { display: flex; gap: 4px; }
+.star-btn { background: none; border: 0; font-size: 30px; line-height: 1; color: #d6d7d3; cursor: pointer; padding: 0 2px; }
+.star-btn.on { color: var(--yellow); }
+.hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.review-thanks { margin: 0; font-weight: 600; }
+.review-list { display: grid; gap: 0; margin-top: 8px; }
+.review { padding: 16px 4px; border-bottom: 1px solid var(--line); }
+.review-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.review-head small { color: var(--muted); margin-left: auto; }
+.review p { margin: 6px 0 0; white-space: pre-line; }
+
+/* Trang quản lý: đánh giá */
+.review-admin-list { display: grid; gap: 10px; }
+.review-admin { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.review-admin.pending { border-color: var(--yellow); background: #fffbea; }
+.review-admin-main { min-width: 0; flex: 1; }
+.review-admin-main p { margin: 6px 0 0; white-space: pre-line; }
+.review-admin-actions { display: flex; gap: 6px; flex: none; }
+.review-add { display: grid; gap: 8px; margin-top: 16px; max-width: 720px; }
+@media (max-width: 560px) { .review-admin { flex-direction: column; } }
+.review-admin .review-head small { margin-left: 0; color: var(--muted); }

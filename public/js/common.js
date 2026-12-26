@@ -24,6 +24,13 @@ function applySite(site) {
   ACTIVITIES = site.lines || [];
 }
 // Chữ trong cài đặt có thể chứa {mien_phi_ship}, {phi_ship}, {hotline}
+// Danh mục hiện cho khách: chỉ những danh mục đang có sản phẩm (trang quản lý vẫn thấy đủ).
+// Thêm sản phẩm vào danh mục nào thì danh mục đó tự hiện lại.
+function shopCategories() {
+  const ids = PRODUCTS.length ? PRODUCTS.map((p) => p.category) : (CONFIG.usedCategories || []);
+  const used = CATEGORIES.filter((c) => ids.includes(c.id));
+  return used.length ? used : CATEGORIES;
+}
 const siteText = (t) => fillText(t, CONFIG);
 const findPage = (slug) => (SITE.pages || []).find((pg) => pg.slug === slug);
 const pageUrl = (slug) => `/trang.html?p=${slug}`;
@@ -36,7 +43,7 @@ const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString('vi-VN', { d
 // Thẻ bài viết (trang blog, trang chủ, trang sản phẩm)
 function postCard(p) {
   return el('a', { href: postUrl(p.slug), class: 'post-card' },
-    el('div', { class: 'post-cover' }, p.cover ? el('img', { src: p.cover, alt: '', loading: 'lazy' }) : el('span', { 'aria-hidden': 'true' }, '📝')),
+    el('div', { class: 'post-cover' }, p.cover ? el('img', { src: imgSrc(p.cover, 800), alt: p.title || '', loading: 'lazy' }) : el('span', { 'aria-hidden': 'true' }, '📝')),
     el('div', { class: 'post-body' },
       el('div', { class: 'post-meta' }, p.topic ? el('span', { class: 'post-topic' }, p.topic) : '', el('span', {}, formatDate(p.publishedAt))),
       el('h3', {}, p.title),
@@ -48,7 +55,7 @@ function postCard(p) {
 function logoNode(dark) {
   const b = SITE.brand || {};
   return el('a', { href: '/', class: 'logo' + (dark ? ' logo-dark' : '') },
-    b.logo ? el('img', { src: b.logo, alt: b.name || CONFIG.shopName, class: 'logo-img' }) : el('span', { class: 'logo-mark' }, '▲'),
+    b.logo ? el('img', { src: imgSrc(b.logo, 400), alt: b.name || CONFIG.shopName, class: 'logo-img' }) : el('span', { class: 'logo-mark' }, '▲'),
     !b.logo || b.showName !== false ? el('span', { class: 'logo-name' }, b.name || CONFIG.shopName) : '');
 }
 
@@ -179,9 +186,18 @@ const param = (name) => new URLSearchParams(currentSearch()).get(name);
 const findProduct = (id) => PRODUCTS.find((p) => p.id === id);
 const discountPercent = (p) => (p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
 
-// Ảnh sản phẩm: dùng ảnh thật nếu có trường "image", không thì dùng emoji
-function productVisual(p) {
-  if (p.image) return el('img', { src: p.image, alt: p.name, loading: 'lazy' });
+// Ảnh đã tải lên (/uploads/...) có bản nhỏ đã nén sẵn: /img/200|400|800/<file>. Ảnh khác giữ nguyên.
+const UPLOADED_IMG = /^\/uploads\/([a-f0-9]{16}\.(?:jpg|png|webp))$/;
+function imgSrc(url, w) {
+  const m = String(url || '').match(UPLOADED_IMG);
+  return m && w ? `/img/${w}/${m[1]}` : url;
+}
+// srcset cho ảnh lớn: máy nhỏ tải bản 800px, máy lớn tải ảnh gốc (tối đa 1600px)
+const imgSrcset = (url) => (UPLOADED_IMG.test(url || '') ? `${imgSrc(url, 400)} 400w, ${imgSrc(url, 800)} 800w, ${url} 1600w` : '');
+
+// Ảnh sản phẩm: dùng ảnh thật nếu có trường "image", không thì dùng emoji. w = chiều rộng ảnh nhỏ cần dùng.
+function productVisual(p, w = 400) {
+  if (p.image) return el('img', { src: imgSrc(p.image, w), alt: p.name, loading: 'lazy' });
   return el('span', { 'aria-hidden': 'true' }, p.emoji || '📦');
 }
 
@@ -192,19 +208,26 @@ const productImages = (p) => (p.images && p.images.length ? p.images : p.image ?
 function productGallery(p) {
   // Ảnh sản phẩm trước, sau đó là ảnh riêng của các màu
   const imgs = [...productImages(p), ...colorImages(p)];
-  const frame = el('div', { class: 'pdp-img', style: `background:${p.color}` }, productVisual({ ...p, image: p.image || imgs[0] }));
+  const frame = el('div', { class: 'pdp-img', style: `background:${p.color}` }, productVisual({ ...p, image: p.image || imgs[0] }, 800));
+  const mainImg = frame.querySelector('img');
+  const setMain = (src, i) => {
+    if (!mainImg) return;
+    mainImg.src = imgSrc(src, 800);
+    const set = imgSrcset(src);
+    if (set) { mainImg.srcset = set; mainImg.sizes = '(max-width: 760px) 100vw, 600px'; } else mainImg.removeAttribute('srcset');
+    mainImg.alt = i ? `${p.name} – ảnh ${i + 1}` : p.name;
+  };
+  if (mainImg) { mainImg.loading = 'eager'; setMain(p.image || imgs[0], 0); }
   frame.showImage = () => {};
   if (imgs.length < 2) return frame;
   let cur = 0;
-  const mainImg = frame.querySelector('img');
-  mainImg.loading = 'eager';
   const count = el('span', { class: 'gallery-count' });
   const strip = el('div', { class: 'gallery-thumbs' }, ...imgs.map((src, i) =>
     el('button', { type: 'button', 'aria-label': `Xem ảnh ${i + 1}`, onclick: () => show(i) },
-      el('img', { src, alt: '', loading: 'lazy' }))));
+      el('img', { src: imgSrc(src, 200), alt: `${p.name} – ảnh ${i + 1}`, loading: 'lazy' }))));
   function show(i) {
     cur = (i + imgs.length) % imgs.length;
-    mainImg.src = imgs[cur];
+    setMain(imgs[cur], cur);
     count.textContent = `${cur + 1}/${imgs.length}`;
     [...strip.children].forEach((b, j) => b.classList.toggle('active', j === cur));
     strip.children[cur].scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -349,7 +372,7 @@ function renderHeader() {
     el('div', { class: 'nav-drop' + (onList && current ? ' active' : '') },
       el('button', { type: 'button', class: 'nav-drop-btn', 'aria-haspopup': 'true' }, 'Danh mục ▾'),
       el('div', { class: 'nav-drop-menu' },
-        CATEGORIES.map((c) =>
+        shopCategories().map((c) =>
           el('a', { href: `/san-pham.html?cat=${c.id}`, class: current === c.id ? 'active' : '' },
             el('span', { class: 'nav-emoji', 'aria-hidden': 'true' }, c.emoji || ''), c.name)))),
     blogOn() ? el('a', { href: '/blog.html', class: /blog|bai-viet/.test(currentPath()) ? 'active' : '' }, blogTitle()) : ''
@@ -445,7 +468,7 @@ function renderDrawer() {
         el(
           'div',
           { class: 'line-item' },
-          el('a', { href: `/product.html?id=${l.id}`, class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product)),
+          el('a', { href: `/product.html?id=${l.id}`, class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product, 200)),
           el(
             'div',
             { class: 'line-info' },
@@ -517,7 +540,7 @@ function renderFooter() {
           'div',
           {},
           el('h4', {}, 'Danh mục'),
-          CATEGORIES.map((c) => el('a', { href: `/san-pham.html?cat=${c.id}` }, c.name))
+          shopCategories().map((c) => el('a', { href: `/san-pham.html?cat=${c.id}` }, c.name))
         ),
         el(
           'div',
@@ -536,10 +559,15 @@ function renderFooter() {
             'form',
             {
               class: 'newsletter',
-              onsubmit: (e) => {
+              onsubmit: async (e) => {
                 e.preventDefault();
-                e.target.reset();
-                toast('Cảm ơn bạn đã đăng ký!');
+                const form = e.target;
+                const email = form.querySelector('input').value;
+                try {
+                  await api('/api/subscribe', { method: 'POST', body: JSON.stringify({ email }) });
+                  form.reset();
+                  toast('Cảm ơn bạn đã đăng ký!');
+                } catch (err) { toast(err.message); }
               },
             },
             el('input', { type: 'email', required: true, placeholder: 'Email của bạn' }),
@@ -587,8 +615,8 @@ function productCard(p) {
         [
           out ? el('span', { class: 'tag tag-out' }, 'Hết hàng') : null,
           off ? el('span', { class: 'tag tag-sale' }, `-${off}%`) : null,
-          p.isNew ? el('span', { class: 'tag' }, 'Mới') : null,
           p.bestseller ? el('span', { class: 'tag tag-hot' }, 'Bán chạy') : null,
+          p.isNew ? el('span', { class: 'tag' }, 'Mới') : null,
         ].filter(Boolean).slice(0, 2)
       )
     ),

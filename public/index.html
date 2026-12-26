@@ -144,13 +144,15 @@
 
       // Danh mục
       text('cats-title', H.catsTitle); text('cats-sub', H.catsSub);
-      $('cat-grid').replaceChildren(...CATEGORIES.map((c) =>
+      $('cat-grid').replaceChildren(...shopCategories().map((c) =>
         el('a', { class: 'cat-tile', href: `/san-pham.html?cat=${c.id}` },
-          c.image ? el('img', { class: 'cat-img', src: c.image, alt: '' }) : el('div', { class: 'emoji' }, c.emoji || '📦'),
+          c.image ? el('img', { class: 'cat-img', src: imgSrc(c.image, 200), alt: c.name, loading: 'lazy' }) : el('div', { class: 'emoji' }, c.emoji || '📦'),
           el('b', {}, c.name), c.desc ? el('small', {}, c.desc) : '')));
 
       const fill = (id, list) => $(id).replaceChildren(...list.slice(0, 4).map(productCard));
-      const newList = PRODUCTS.filter((p) => p.isNew).slice(0, 4);
+      // Hàng mới về: món đang có nhãn "Mới"; hết nhãn thì lấy 4 món thêm gần nhất (đầu danh sách)
+      const tagged = PRODUCTS.filter((p) => p.isNew);
+      const newList = (tagged.length ? tagged : PRODUCTS).slice(0, 4);
       // Bán chạy: ưu tiên món chưa xuất hiện ở "Hàng mới" để trang chủ không lặp
       const best = PRODUCTS.filter((p) => p.bestseller);
       const bestList = [...best.filter((p) => !newList.includes(p)), ...best.filter((p) => newList.includes(p))];

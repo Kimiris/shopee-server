@@ -166,6 +166,26 @@ api = async function (url, options = {}) {
     return demoPublicOrder(o);
   }
 
+  // Đánh giá + email nhận tin (lưu trong trình duyệt)
+  const RV = 'demo-reviews', SB = 'demo-subs';
+  if (url.startsWith('/api/reviews?') && method === 'GET') {
+    const id = new URLSearchParams(url.split('?')[1]).get('product');
+    const list = demoLoad(RV, []).filter((r) => r.approved && r.productId === id);
+    const avg = list.length ? Math.round(list.reduce((a, r) => a + r.rating, 0) / list.length * 10) / 10 : 0;
+    return { count: list.length, avg, reviews: list };
+  }
+  if (url === '/api/reviews' && method === 'POST') {
+    if (String(body.name || '').trim().length < 2) fail('Nhập tên của bạn (ít nhất 2 ký tự).');
+    if (String(body.text || '').trim().length < 10) fail('Viết vài dòng nhận xét (ít nhất 10 ký tự).');
+    demoSave(RV, [{ id: String(Date.now()), productId: body.productId, name: body.name, phone: body.phone, rating: body.rating, text: body.text, approved: false, source: 'khach', createdAt: new Date().toISOString() }, ...demoLoad(RV, [])]);
+    return { ok: true };
+  }
+  if (url === '/api/subscribe') {
+    const subs = demoLoad(SB, []);
+    if (!subs.some((x) => x.email === body.email)) demoSave(SB, [{ email: String(body.email).toLowerCase(), createdAt: new Date().toISOString() }, ...subs]);
+    return { ok: true };
+  }
+
   if (url.startsWith('/api/admin/')) {
     if ((options.headers || {})['x-admin-password'] !== DEMO_PASS) fail('Sai mật khẩu (bản xem thử: admin)');
     const orders = demoLoad(DEMO_ORDERS_KEY, []);
@@ -227,6 +247,19 @@ api = async function (url, options = {}) {
       }
     }
     // ---- Cài đặt web (bản xem thử) ----
+    if (url === '/api/admin/reviews' && method === 'GET') return demoLoad(RV, []);
+    if (url === '/api/admin/reviews' && method === 'POST') {
+      const r = { id: String(Date.now()), ...body, approved: true, source: 'shop', createdAt: new Date().toISOString() };
+      demoSave(RV, [r, ...demoLoad(RV, [])]); return r;
+    }
+    if ((m = url.match(/^\/api\/admin\/reviews\/(.+)$/))) {
+      const list = demoLoad(RV, []);
+      if (method === 'DELETE') demoSave(RV, list.filter((r) => r.id !== m[1]));
+      else demoSave(RV, list.map((r) => (r.id === m[1] ? { ...r, approved: Boolean(body.approved) } : r)));
+      return { ok: true };
+    }
+    if (url === '/api/admin/subscribers') return demoLoad(SB, []);
+    if ((m = url.match(/^\/api\/admin\/subscribers\/(.+)$/))) { demoSave(SB, demoLoad(SB, []).filter((x) => x.email !== decodeURIComponent(m[1]))); return { ok: true }; }
     if (url === '/api/admin/site' && method === 'GET') return demoSite(products);
     if (url === '/api/admin/payment-check') return { qrEnabled: true, bankId: 'MB', accountNo: '••••••6789', accountName: 'NGUYEN VAN A', sepayKeySet: false, webhookUrl: 'https://ten-mien-cua-ban/api/webhooks/sepay', log: [] };
     if (url.startsWith('/api/admin/telegram')) {
