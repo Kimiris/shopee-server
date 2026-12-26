@@ -9,7 +9,8 @@
 // =============================================================
 const fs = require('fs');
 const path = require('path');
-const { urls } = require('./public/js/site-rules.js');
+const { urls, seoTitleOf } = require('./public/js/site-rules.js');
+const { prerender } = require('./prerender');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -114,7 +115,8 @@ function pageMeta(file, req, ctx) {
     extra: [],
     jsonld: [],
   };
-  const withName = (t) => `${t} – ${name}`;
+  // Tiêu đề quá dài (Google cắt ở ~65 ký tự) thì bỏ tên shop ở cuối
+  const withName = (t) => (`${t} – ${name}`.length > 65 ? t : `${t} – ${name}`);
 
   if (file === 'index.html') {
     const org = { '@context': 'https://schema.org', '@type': 'Organization', name, url: base + '/' };
@@ -135,14 +137,31 @@ function pageMeta(file, req, ctx) {
       m.url = base + '/san-pham';
     } else if (cat || line) {
       const it = cat || line;
-      m.title = withName(cat ? it.name : `Phụ kiện ${it.name.toLowerCase()}`);
+      m.title = seoTitleOf(cat ? 'cat' : 'line', it) || withName(cat ? it.name : `Phụ kiện ${it.name.toLowerCase()}`);
       if (it.seoText) m.description = plain(it.seoText);
       else if (it.desc) m.description = plain(`${it.name}: ${it.desc}. ${m.description}`);
       if (it.image) m.image = it.image;
       m.url = base + (cat ? urls.category(cat) : urls.line(line));
     } else {
-      m.title = withName('Tất cả sản phẩm');
+      m.title = seoTitleOf('all') || withName('Tất cả sản phẩm');
       m.url = base + '/san-pham';
+    }
+    // Trang danh sách: CollectionPage + danh sách sản phẩm + đường dẫn breadcrumb
+    if (!q.q) {
+      const list = products.filter((p) => (!cat || p.category === cat.id) && (!line || (p.activities || []).includes(line.id)));
+      const label = cat ? cat.name : line ? line.name : 'Tất cả sản phẩm';
+      m.jsonld.push({
+        '@context': 'https://schema.org', '@type': 'CollectionPage', name: m.title, url: m.url, description: m.description,
+        mainEntity: { '@type': 'ItemList', numberOfItems: list.length,
+          itemListElement: list.slice(0, 30).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: base + urls.product(p), name: p.name })) },
+      }, {
+        '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: base + '/' },
+          ...(cat || line ? [{ '@type': 'ListItem', position: 2, name: 'Sản phẩm', item: base + '/san-pham' }] : []),
+          { '@type': 'ListItem', position: cat || line ? 3 : 2, name: label, item: m.url },
+        ],
+      });
     }
   } else if (file === 'product.html') {
     const p = products.find((x) => x.id === q.id);
@@ -153,7 +172,7 @@ function pageMeta(file, req, ctx) {
     } else {
       const imgs = imagesOf(p).map((x) => absUrl(base, x)).filter(Boolean);
       const cat = site.categories.find((c) => c.id === p.category);
-      m.title = withName(p.name);
+      m.title = p.seoTitle || withName(p.name);
       m.description = plain(p.description) || plain(`${p.name} giá ${p.price.toLocaleString('vi-VN')}₫. ${m.description}`);
       if (imgs[0]) m.image = imgs[0];
       m.url = base + urls.product(p);
@@ -165,6 +184,22 @@ function pageMeta(file, req, ctx) {
         availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
         itemCondition: 'https://schema.org/NewCondition',
         seller: { '@type': 'Organization', name },
+        // Phí ship + đổi trả: Google Shopping / Merchant Center cần 2 mục này
+        shippingDetails: {
+          '@type': 'OfferShippingDetails',
+          shippingRate: { '@type': 'MonetaryAmount', value: site.shipping.freeFrom && p.price >= site.shipping.freeFrom ? 0 : Number(site.shipping.fee || 0), currency: 'VND' },
+          shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'VN' },
+          deliveryTime: {
+            '@type': 'ShippingDeliveryTime',
+            handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
+            transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 4, unitCode: 'DAY' },
+          },
+        },
+        hasMerchantReturnPolicy: {
+          '@type': 'MerchantReturnPolicy', applicableCountry: 'VN',
+          returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: 30,
+          returnMethod: 'https://schema.org/ReturnByMail', returnFees: 'https://schema.org/FreeReturn',
+        },
       };
       m.jsonld.push({
         '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: p.id,
@@ -320,15 +355,38 @@ function renderPage(file, req, res, ctx, route) {
   // Đường dẫn đẹp: báo cho trang biết đang mở sản phẩm / danh mục nào (thay cho ?id=… trên địa chỉ)
   if (route) html = `<script>window.ROUTE=${safeJson({ file, params: route.params || {} })};</script>\n  ` + html;
   // Bỏ thẻ <title> và meta robots có sẵn trong file, thay bằng bộ thẻ mới
-  const out = raw
+  let out = raw
     .replace(/\s*<meta name="robots"[^>]*>/i, '')
     .replace(/\s*<meta name="description"[^>]*>/i, '')
     .replace(/<title>[^<]*<\/title>/i, html);
+  // In sẵn nội dung chính cho bot không chạy JavaScript (lỗi thì vẫn gửi trang như cũ)
+  if (!notFound) {
+    try { out = prerender(file, req.query, ctx, out, fillVars); } catch (e) { console.error('Lỗi in sẵn nội dung', file, e.message); }
+  }
   res.set('Cache-Control', 'no-cache');
   if (notFound) res.status(404); // sản phẩm / bài viết không còn: báo Google bỏ khỏi kết quả
   if (!index) res.set('X-Robots-Tag', 'noindex');
   res.type('html').send(out);
   return true;
+}
+
+// /llms.txt: bản tóm tắt shop cho trợ lý AI (ChatGPT, Gemini, Perplexity…) – bán gì, giá, chính sách, link
+function llmsTxt(req, ctx) {
+  const base = baseUrl(req);
+  const { site, products, posts } = ctx;
+  const vnd = (n) => `${Number(n || 0).toLocaleString('vi-VN')}₫`;
+  const desc = plain(fillVars((site.seo || {}).description || site.hero.subtitle, site), 300);
+  const out = [`# ${site.brand.name}`, '', `> ${desc}`, '',
+    `Cửa hàng trực tuyến tại Việt Nam: ${base}/`,
+    site.contact.hotline ? `Hotline / Zalo: ${site.contact.hotline}` : '',
+    `Giao hàng toàn quốc, thanh toán khi nhận hàng (COD) hoặc chuyển khoản QR. Phí ship ${vnd(site.shipping.fee)}, miễn phí cho đơn từ ${vnd(site.shipping.freeFrom)}. Đổi size miễn phí trong 30 ngày.`,
+    '', '## Dòng sản phẩm', ...site.lines.map((l) => `- [${l.name}](${base}${urls.line(l)})${l.desc ? `: ${l.desc}` : ''}`),
+    '', '## Danh mục', ...site.categories.map((c) => `- [${c.name}](${base}${urls.category(c)})${c.desc ? `: ${c.desc}` : ''}`),
+    '', '## Sản phẩm', ...products.map((p) => `- [${p.name}](${base}${urls.product(p)}): ${vnd(p.price)}${p.stock > 0 ? '' : ' (tạm hết hàng)'}. ${plain(p.description, 200)}`),
+    '', '## Thông tin & chính sách', ...site.pages.map((pg) => `- [${pg.title}](${base}${urls.page(pg.slug)})`),
+    ...(posts.length ? ['', '## Bài viết', ...posts.slice(0, 30).map((p) => `- [${p.title}](${base}${urls.post(p.slug)})`)] : []),
+    ''];
+  return out.filter((l, i) => l !== '' || out[i - 1] !== '').join('\n');
 }
 
 function robotsTxt(req) {
@@ -418,4 +476,5 @@ function feedXml(req, ctx) {
 }
 
 module.exports = {
+  llmsTxt,
   renderPlain, baseUrl, renderPage, robotsTxt, sitemapXml, feedXml, plain, PAGES };

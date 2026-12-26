@@ -42,7 +42,7 @@
         box.replaceChildren(el('div', { class: 'empty' }, 'Không tìm thấy sản phẩm. ', el('a', { href: '/san-pham', class: 'link-more' }, 'Xem sản phẩm khác')));
         return;
       }
-      document.title = p.name;
+      if (!document.title) document.title = p.seoTitle || p.name; // máy chủ đã đặt tiêu đề Google
       track('view', { items: [trackItem(p)] });
       const cat = CATEGORIES.find((c) => c.id === p.category);
       document.getElementById('crumb').replaceChildren(

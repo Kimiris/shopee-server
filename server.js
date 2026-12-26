@@ -135,6 +135,14 @@ app.get(['/', '/*.html'], (req, res, next) => {
 });
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(seo.robotsTxt(req)));
 app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(seo.sitemapXml(req, seoCtx())));
+app.get('/llms.txt', (req, res) => res.type('text/plain').send(seo.llmsTxt(req, seoCtx())));
+// Biểu tượng web: trình duyệt và Google hay tìm /favicon.ico → dùng logo của shop
+app.get('/favicon.ico', (req, res) => {
+  const logo = (getSite(getProducts()).brand || {}).logo || '';
+  const m = logo.match(/^\/uploads\/([a-f0-9]{16}\.(?:jpg|png|webp))$/);
+  if (m) return res.redirect(302, `/img/200/${m[1]}`);
+  res.status(204).end();
+});
 app.get('/feed.xml', (req, res) => res.type('application/xml').send(seo.feedXml(req, seoCtx())));
 
 app.use(express.static(path.join(__dirname, 'public')));
@@ -596,6 +604,9 @@ function cleanProduct(body) {
   const slug = String(body.slug || '').trim().toLowerCase();
   if (slug && (!SLUG.test(slug) || slug.length > 80)) err('Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch ngang (tối đa 80 ký tự).');
   product.slug = slug || autoSlug(name);
+  // Tiêu đề hiện trên Google (để trống: tên sản phẩm + tên shop)
+  const seoTitle = String(body.seoTitle || '').replace(/\s+/g, ' ').trim().slice(0, 70);
+  if (seoTitle) product.seoTitle = seoTitle;
   if (oldPrice) product.oldPrice = oldPrice;
   if (v.colors.length) product.colors = v.colors;
   if (v.stockBy) product.stockBy = v.stockBy;
@@ -823,6 +834,23 @@ app.use((req, res) => {
     saveProducts(ps);
     console.log('[đường dẫn] Đã tạo đường dẫn đẹp cho sản phẩm.');
   }
+}
+
+// Tiêu đề Google soạn sẵn theo bảng từ khóa (noi-dung-them/tieu-de-seo.json): điền 1 lần cho sản phẩm chưa có
+{
+  let preset = {};
+  try { preset = JSON.parse(fs.readFileSync(path.join(__dirname, 'noi-dung-them', 'tieu-de-seo.json'), 'utf8')); } catch {}
+  const doneFile = path.join(DATA_DIR, 'tieu-de-da-them.json');
+  const done = new Set(readJson(doneFile, []));
+  const ps = getProducts();
+  let changed = false;
+  for (const p of ps) {
+    if (!preset[p.id] || done.has(p.id)) continue;
+    if (!p.seoTitle) { p.seoTitle = String(preset[p.id]).slice(0, 70); changed = true; }
+    done.add(p.id);
+  }
+  if (changed) saveProducts(ps);
+  writeJson(doneFile, [...done]);
 }
 
 // Nội dung soạn sẵn (mô tả, FAQ) cho sản phẩm: điền một lần, chỉ vào ô đang trống.

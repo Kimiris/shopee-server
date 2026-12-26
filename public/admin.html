@@ -593,6 +593,8 @@
             field('Tên sản phẩm *', nameInput),
             field('Đường dẫn trang (tốt cho Google)', el('div', { class: 'slug-row' }, el('span', { class: 'slug-pre' }, '/san-pham/'), slugInput),
               el('small', { class: 'muted' }, 'Ngắn gọn, có từ khóa chính, không dấu. Ví dụ: tat-xo-ngon-chay-trail. Đổi đường dẫn thì link cũ vẫn tự chuyển sang link mới.')),
+            field('Tiêu đề Google (không bắt buộc)', input('seoTitle', { maxlength: 70, placeholder: 'Để trống: dùng tên sản phẩm. Ví dụ: Tất xỏ ngón chạy trail nam nữ | NomadX' }),
+              el('small', { class: 'muted' }, 'Dòng chữ xanh hiện trên kết quả Google. Nên 50–65 ký tự, từ khóa chính đặt đầu.')),
             el('div', { class: 'two' },
               field('Danh mục *', el('select', { onchange: (e) => { d.category = e.target.value; } },
                 ...CATEGORIES.map((c) => el('option', { value: c.id, selected: c.id === d.category }, c.name)))),

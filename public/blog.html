@@ -32,7 +32,7 @@
       const blog = SITE.blog || {};
       document.getElementById('blog-title').textContent = topic || blogTitle();
       document.getElementById('blog-intro').textContent = topic ? `Các bài viết chủ đề "${topic}"` : blog.intro || '';
-      document.title = `${topic ? topic + ' – ' : ''}${blogTitle()} – ${CONFIG.shopName}`;
+      if (window.DEMO_MODE) document.title = `${topic ? topic + ' – ' : ''}${blogTitle()} – ${CONFIG.shopName}`; // bản xem thử; web thật dùng tiêu đề Google từ máy chủ
       const box = document.getElementById('posts');
       let posts = [];
       try { posts = await api('/api/posts'); } catch (e) { box.replaceChildren(el('div', { class: 'error' }, e.message)); return; }

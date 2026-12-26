@@ -50,13 +50,17 @@
       // Bỏ dấu tiếng Việt để tìm "giay" vẫn ra "giày"
       const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
 
+      let firstRender = true;
       function render() {
         const cat = CATEGORIES.find((c) => c.id === state.cat);
         const act = ACTIVITIES.find((a) => a.id === state.act);
         const title = state.q ? `Kết quả cho “${state.q}”` : cat ? cat.name : act ? act.name : 'Tất cả sản phẩm';
         document.getElementById('title').textContent = title;
         document.getElementById('crumb').textContent = title;
-        document.title = title;
+        // Tiêu đề tab: giống tiêu đề Google của máy chủ (có từ khóa)
+        if (!firstRender || window.DEMO_MODE) document.title = state.q ? `${title} – ${CONFIG.shopName}`
+          : cat && !act ? seoTitleOf('cat', cat) || title : act && !cat ? seoTitleOf('line', act) || title : !cat && !act ? seoTitleOf('all') : title;
+        firstRender = false;
 
         // Nút lọc nhanh theo hoạt động
         document.getElementById('chips').replaceChildren(

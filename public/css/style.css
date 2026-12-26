@@ -945,3 +945,6 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .slug-pre{color:var(--muted);font-size:14px;white-space:nowrap}
 .slug-row input{flex:1;min-width:0}
 .grid > * { min-width: 0; }
+/* Link chân trang in sẵn cho Google (JavaScript vẽ lại chân trang đầy đủ ngay sau đó) */
+.footer-ssr{padding:32px 20px;font-size:14px;line-height:2;color:var(--muted)}
+.footer-ssr nav a{color:inherit}

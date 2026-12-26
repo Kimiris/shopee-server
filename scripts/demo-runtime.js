@@ -1,3 +1,4 @@
+window.DEMO_MODE = true; // bản xem thử: trang tự đặt tiêu đề tab
 // =============================================================
 //  PHẦN CHẠY CHO BẢN "1 FILE HTML" (không cần server)
 //  - Giả lập API: sản phẩm, đặt hàng, xem đơn, quản lý đơn
