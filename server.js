@@ -98,7 +98,7 @@ const seoCtx = () => {
 app.get(['/', '/*.html'], (req, res, next) => {
   const file = req.path === '/' ? 'index.html' : req.path.slice(1);
   try {
-    if (!seo.renderPage(file, req, res, seoCtx())) next();
+    if (!seo.renderPage(file, req, res, seoCtx()) && !seo.renderPlain(file, res)) next();
   } catch (e) {
     console.error('Lỗi SEO trang', file, e.message);
     next(); // có lỗi thì vẫn gửi trang gốc

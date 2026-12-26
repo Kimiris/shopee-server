@@ -28,9 +28,30 @@ const PAGES = {
 };
 
 const cache = new Map();
+// Phiên bản file giao diện (js/css): đổi mỗi khi nội dung đổi. Gắn ?v=… vào đường dẫn để
+// điện thoại / Cloudflare không ghép trang mới với file js/css cũ còn lưu trong bộ nhớ tạm.
+const ASSET_VERSION = (() => {
+  const h = require('crypto').createHash('md5');
+  for (const dir of ['js', 'css']) {
+    const d = path.join(PUBLIC_DIR, dir);
+    if (!fs.existsSync(d)) continue;
+    for (const f of fs.readdirSync(d).sort()) h.update(f).update(fs.readFileSync(path.join(d, f)));
+  }
+  return h.digest('hex').slice(0, 10);
+})();
+const versionAssets = (html) => html.replace(/(<(?:script|link)\b[^>]*?\s(?:src|href)=")(\/(?:js|css)\/[^"?#]+\.(?:js|css))"/g, `$1$2?v=${ASSET_VERSION}"`);
+
 function readPage(file) {
-  if (!cache.has(file)) cache.set(file, fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8'));
+  if (!cache.has(file)) cache.set(file, versionAssets(fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8')));
   return cache.get(file);
+}
+
+// Trang không cần thẻ SEO (quản lý, thanh toán…): vẫn gửi kèm ?v=… cho js/css
+function renderPlain(file, res) {
+  if (!/^[a-z0-9-]+\.html$/.test(file) || !fs.existsSync(path.join(PUBLIC_DIR, file))) return false;
+  res.set('Cache-Control', 'no-cache');
+  res.type('html').send(readPage(file));
+  return true;
 }
 
 const esc = (s) => String(s == null ? '' : s)
@@ -384,4 +405,5 @@ function feedXml(req, ctx) {
     + items.join('\n') + '\n  </channel>\n</rss>\n';
 }
 
-module.exports = { baseUrl, renderPage, robotsTxt, sitemapXml, feedXml, plain, PAGES };
+module.exports = {
+  renderPlain, baseUrl, renderPage, robotsTxt, sitemapXml, feedXml, plain, PAGES };
