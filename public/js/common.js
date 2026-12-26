@@ -604,14 +604,15 @@ function productCard(p) {
       el(
         'div',
         { class: 'tags' },
-        // Tối đa 2 nhãn cho gọn
+        // Góc trái: tối đa 2 nhãn cho gọn
         [
           out ? el('span', { class: 'tag tag-out' }, 'Hết hàng') : null,
-          off ? el('span', { class: 'tag tag-sale' }, `-${off}%`) : null,
           p.bestseller ? el('span', { class: 'tag tag-hot' }, 'Bán chạy') : null,
           p.isNew ? el('span', { class: 'tag' }, 'Mới') : null,
         ].filter(Boolean).slice(0, 2)
-      )
+      ),
+      // Góc phải trên: % giảm giá
+      off ? el('span', { class: 'tag tag-sale tag-corner' }, `-${off}%`) : ''
     ),
       out ? '' : el('a', { href: url, class: 'btn btn-dark card-quick' },
         p.colors && p.colors.length ? 'Chọn phân loại & mua' : p.sizes && p.sizes.length ? 'Chọn size & mua' : 'Xem & mua')
@@ -619,9 +620,6 @@ function productCard(p) {
     el(
       'div',
       { class: 'card-body' },
-      p.colors && p.colors.length ? el('div', { class: 'card-colors', title: p.colors.map((c) => c.name).join(', ') },
-        ...p.colors.slice(0, 6).map((c) => el('span', { class: 'dot', style: `background:${c.hex}` })),
-        p.colors.length > 6 ? el('small', {}, `+${p.colors.length - 6}`) : '') : '',
       el('a', { href: url }, el('h3', { class: 'card-name' }, p.name)),
       el(
         'div',
