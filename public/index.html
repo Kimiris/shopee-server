@@ -144,7 +144,7 @@
 
       // Danh mục
       text('cats-title', H.catsTitle); text('cats-sub', H.catsSub);
-      $('cat-grid').replaceChildren(...shopCategories().map((c) =>
+      $('cat-grid').replaceChildren(...CATEGORIES.map((c) =>
         el('a', { class: 'cat-tile', href: `/san-pham.html?cat=${c.id}` },
           c.image ? el('img', { class: 'cat-img', src: imgSrc(c.image, 200), alt: c.name, loading: 'lazy' }) : el('div', { class: 'emoji' }, c.emoji || '📦'),
           el('b', {}, c.name), c.desc ? el('small', {}, c.desc) : '')));

@@ -24,13 +24,6 @@ function applySite(site) {
   ACTIVITIES = site.lines || [];
 }
 // Chữ trong cài đặt có thể chứa {mien_phi_ship}, {phi_ship}, {hotline}
-// Danh mục hiện cho khách: chỉ những danh mục đang có sản phẩm (trang quản lý vẫn thấy đủ).
-// Thêm sản phẩm vào danh mục nào thì danh mục đó tự hiện lại.
-function shopCategories() {
-  const ids = PRODUCTS.length ? PRODUCTS.map((p) => p.category) : (CONFIG.usedCategories || []);
-  const used = CATEGORIES.filter((c) => ids.includes(c.id));
-  return used.length ? used : CATEGORIES;
-}
 const siteText = (t) => fillText(t, CONFIG);
 const findPage = (slug) => (SITE.pages || []).find((pg) => pg.slug === slug);
 const pageUrl = (slug) => `/trang.html?p=${slug}`;
@@ -372,7 +365,7 @@ function renderHeader() {
     el('div', { class: 'nav-drop' + (onList && current ? ' active' : '') },
       el('button', { type: 'button', class: 'nav-drop-btn', 'aria-haspopup': 'true' }, 'Danh mục ▾'),
       el('div', { class: 'nav-drop-menu' },
-        shopCategories().map((c) =>
+        CATEGORIES.map((c) =>
           el('a', { href: `/san-pham.html?cat=${c.id}`, class: current === c.id ? 'active' : '' },
             el('span', { class: 'nav-emoji', 'aria-hidden': 'true' }, c.emoji || ''), c.name)))),
     blogOn() ? el('a', { href: '/blog.html', class: /blog|bai-viet/.test(currentPath()) ? 'active' : '' }, blogTitle()) : ''
@@ -540,7 +533,7 @@ function renderFooter() {
           'div',
           {},
           el('h4', {}, 'Danh mục'),
-          shopCategories().map((c) => el('a', { href: `/san-pham.html?cat=${c.id}` }, c.name))
+          CATEGORIES.map((c) => el('a', { href: `/san-pham.html?cat=${c.id}` }, c.name))
         ),
         el(
           'div',
