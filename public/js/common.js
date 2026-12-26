@@ -740,13 +740,6 @@ function heroSceneSVG(scene) {
   <g font-weight="800" text-anchor="middle">${raceTags}</g>
 </svg>`;
 }
-// Dải chữ chạy dưới ảnh bìa: tên cung (kèm độ cao) và giải chạy
-function heroTickerItems(scene) {
-  const { peaks, races } = heroSceneData(scene);
-  const up = (t) => t.toLocaleUpperCase('vi');
-  return [...peaks.slice().reverse().filter((p) => p.name).map((p) => ({ t: up(p.name + (p.height ? ' ' + p.height.split('·')[0].trim() : '')), m: '▲' })),
-    ...races.filter((r) => r.name).map((r) => ({ t: up(r.name.replace(/\s*·\s*/g, ' ')), m: '●' }))];
-}
 // Nền mờ cho thẻ bộ môn: road (chạy bộ), trail, trek
 function lineBgKind(id, i) {
   const s = String(id || '');

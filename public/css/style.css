@@ -848,11 +848,6 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .hero-anim::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, rgba(13,17,23,.92) 0%, rgba(13,17,23,.6) 38%, rgba(13,17,23,0) 62%); }
 .hero-anim .hero-inner { padding-bottom: 150px; }
-.hero-ticker { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--yellow); color: var(--dark);
-  overflow: hidden; white-space: nowrap; font-weight: 800; font-size: 14px; letter-spacing: 1px; padding: 9px 0; }
-.hero-ticker .track { display: inline-block; animation: hs-ticker 36s linear infinite; }
-.hero-ticker b { color: var(--orange); margin: 0 14px; }
-@keyframes hs-ticker { to { transform: translateX(-50%); } }
 .hero-scene .far { animation: hs-drift 26s ease-in-out infinite alternate; }
 .hero-scene .mid { animation: hs-drift 34s ease-in-out infinite alternate-reverse; }
 @keyframes hs-drift { from { transform: translateX(-18px); } to { transform: translateX(18px); } }
@@ -874,7 +869,7 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
   .hero-scene .lbl { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-scene *, .hero-ticker .track { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
+  .hero-scene * { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
 }
 
 /* Nền vẽ mờ trong thẻ bộ môn (khi thẻ chưa có ảnh) */
