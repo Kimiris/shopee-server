@@ -175,7 +175,7 @@
           id = base;
           for (let i = 2; out.some((o) => o.id === id) || (!x.id && (oldList || []).some((o) => o.id === id)); i++) id = `${base}-${i}`;
         }
-        out.push({ id, name: nm, emoji: str(x.emoji, 8), desc: str(x.desc, 100), image: img(x.image), seoText: str(x.seoText, 8000) });
+        out.push({ id, name: nm, emoji: str(x.emoji, 8), desc: str(x.desc, 100), image: img(x.image), seoText: str(x.seoText, 8000), seoTitle: str(x.seoTitle, 70) });
       }
       for (const o of oldList || []) {
         if (out.some((x) => x.id === o.id)) continue;
@@ -294,6 +294,30 @@
     .sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
 
 
+  // ---------------- Tiêu đề hiện trên Google (thẻ title) ----------------
+  // Danh mục / dòng sản phẩm chưa tự đặt "Tiêu đề Google" thì dùng tiêu đề có từ khóa dưới đây
+  const SEO_TITLES = {
+    all: 'Phụ kiện chạy bộ, chạy trail, trekking | NomadX',
+    line: {
+      'chay-bo': 'Phụ kiện chạy bộ: mũ, tất, bình nước, ống tay | NomadX',
+      'chay-trail': 'Đồ chạy trail: mũ, tất, vest nước, gậy | NomadX',
+      trekking: 'Đồ trekking, leo núi: gậy, tất len, mũ, túi nước | NomadX',
+    },
+    cat: {
+      mu: 'Mũ chạy bộ, mũ chạy trail, mũ trekking | NomadX',
+      tat: 'Tất chạy bộ, tất chạy trail, tất trekking | NomadX',
+      'khan-bang-do': 'Khăn ống đa năng, băng đô chạy bộ | NomadX',
+      'vest-binh-nuoc': 'Vest nước, bình nước mềm chạy trail | NomadX',
+      'phu-kien': 'Phụ kiện chạy bộ, trekking, leo núi | NomadX',
+      'phu-kien-khac': 'Phụ kiện khác cho chạy bộ, trekking | NomadX',
+      giay: 'Giày chạy bộ, giày chạy trail | NomadX',
+      balo: 'Balo trekking, vest chạy trail | NomadX',
+      ao: 'Áo chạy bộ, áo trekking | NomadX',
+      quan: 'Quần chạy bộ, quần trekking | NomadX',
+    },
+  };
+  const seoTitleOf = (kind, it) => (it && it.seoTitle) || (kind === 'all' ? SEO_TITLES.all : it && (SEO_TITLES[kind] || {})[it.id]) || '';
+
   // ---------------- Đường dẫn đẹp cho SEO ----------------
   // /san-pham/<tên-sản-phẩm>, /<danh-mục>, /<dòng-sản-phẩm>, /kien-thuc/<bài-viết>, /<trang-thông-tin>
   // Dùng chung cho server (đổi hướng 301, sitemap) và trình duyệt (tạo link, đọc địa chỉ).
@@ -395,6 +419,7 @@
   const api = {
     slugify, mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, fillText, cleanSite, OLD_NAMES,
     cleanPost, postImages, postSummary, publishedPosts,
+    SEO_TITLES, seoTitleOf,
     urls, autoSlug, resolveRoute, legacyUrl, prettyHref, findProductBySlug, catSlug, lineSlug, RESERVED,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

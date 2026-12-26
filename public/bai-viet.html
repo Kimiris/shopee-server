@@ -25,7 +25,7 @@
           el('p', {}, 'Không tìm thấy bài viết này.'), el('a', { href: urls.blog(), class: 'btn btn-primary' }, 'Xem các bài khác')));
         return;
       }
-      document.title = `${post.title} – ${CONFIG.shopName}`;
+      if (window.DEMO_MODE) document.title = `${post.title} – ${CONFIG.shopName}`; // bản xem thử; web thật dùng tiêu đề Google từ máy chủ
       const url = location.origin + postUrl(post.slug);
 
       // Sản phẩm gắn trong bài (giúp người đọc mua ngay)

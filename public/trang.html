@@ -29,7 +29,7 @@
           el('ul', {}, ...SITE.pages.map((x) => el('li', {}, el('a', { href: pageUrl(x.slug), class: 'link-more' }, x.title)))));
         return;
       }
-      document.title = `${pg.title} – ${CONFIG.shopName}`;
+      if (window.DEMO_MODE) document.title = `${pg.title} – ${CONFIG.shopName}`; // bản xem thử; web thật dùng tiêu đề Google từ máy chủ
       title.textContent = pg.title;
       const others = SITE.pages.filter((x) => x.slug !== pg.slug && x.footer);
       body.replaceChildren(

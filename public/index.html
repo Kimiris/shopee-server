@@ -98,7 +98,7 @@
       const $ = (id) => document.getElementById(id);
       const H = SITE.home || {};
       const text = (id, t) => { $(id).textContent = siteText(t || ''); };
-      document.title = `${CONFIG.shopName}${SITE.brand.slogan ? ' – ' + SITE.brand.slogan : ''}`;
+      if (window.DEMO_MODE) document.title = `${CONFIG.shopName}${SITE.brand.slogan ? ' – ' + SITE.brand.slogan : ''}`; // bản xem thử; web thật dùng tiêu đề Google từ máy chủ
 
       // Banner: chữ nằm giữa dấu *...* được tô vàng
       const hero = SITE.hero || {};
