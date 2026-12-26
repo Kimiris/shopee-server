@@ -149,6 +149,7 @@ button, input, select, textarea { font: inherit; }
 }
 .tag-hot { background: var(--blue); color: #fff; }
 .tag-sale { background: var(--orange); color: #fff; }
+.tag-corner { position: absolute; top: 10px; right: 10px; }
 .tag-out { background: #8a8f8b; color: #fff; }
 .card-quick {
   position: absolute; left: 10px; right: 10px; bottom: 10px; opacity: 0; transform: translateY(8px);
@@ -485,9 +486,6 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .swatch-dot { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); flex: none; }
 .swatch.out, .size.out { opacity: .45; text-decoration: line-through; }
 .size.out.active, .swatch.out.active { opacity: .7; }
-.card-colors { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
-.card-colors .dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
-.card-colors small { color: var(--muted); font-size: 12px; }
 
 /* Phân loại hàng trong khung sửa sản phẩm */
 .variant-panel { border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; background: #fafaf8; }
@@ -930,3 +928,7 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .review-add { display: grid; gap: 8px; margin-top: 16px; max-width: 720px; }
 @media (max-width: 560px) { .review-admin { flex-direction: column; } }
 .review-admin .review-head small { margin-left: 0; color: var(--muted); }
+/* Chấm màu: chỉ còn dùng trong danh sách sản phẩm ở trang quản lý */
+.card-colors { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
+.card-colors .dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
+.card-colors small { color: var(--muted); font-size: 12px; }
