@@ -767,6 +767,31 @@ app.use((req, res) => {
   }
 }
 
+// Nội dung soạn sẵn (mô tả, FAQ) cho sản phẩm: điền một lần, chỉ vào ô đang trống.
+// Đã điền sản phẩm nào thì ghi nhớ, chủ shop xóa đi sau này cũng không bị điền lại.
+{
+  const src = path.join(__dirname, 'noi-dung-them', 'san-pham.json');
+  const doneFile = path.join(DATA_DIR, 'noi-dung-da-them.json');
+  if (fs.existsSync(src)) {
+    try {
+      const items = JSON.parse(fs.readFileSync(src, 'utf8'));
+      const done = readJson(doneFile, []);
+      const ps = getProducts();
+      let changed = false;
+      for (const it of items) {
+        const key = `${it.id}:${(it.description || '').length}:${(it.faq || []).length}`;
+        const p = ps.find((x) => x.id === it.id);
+        if (!p || done.includes(key)) continue;
+        if (!String(p.description || '').trim() && it.description) p.description = String(it.description).slice(0, 3000);
+        if (!(p.faq || []).length && (it.faq || []).length) p.faq = it.faq.slice(0, 10);
+        done.push(key);
+        changed = true;
+      }
+      if (changed) { saveProducts(ps); writeJson(doneFile, done); console.log('[nội dung] Đã điền mô tả / FAQ soạn sẵn.'); }
+    } catch (e) { console.error('[nội dung] Lỗi:', e.message); }
+  }
+}
+
 app.listen(PORT, () => {
   console.log(`✅ ${SHOP.name} đang chạy tại http://localhost:${PORT}`);
   if (!QR_ENABLED) console.log('ℹ️  Chưa điền BANK_ID / BANK_ACCOUNT_NO trong .env nên tạm tắt thanh toán QR.');
