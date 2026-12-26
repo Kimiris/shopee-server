@@ -26,8 +26,13 @@ function applySite(site) {
 // Chữ trong cài đặt có thể chứa {mien_phi_ship}, {phi_ship}, {hotline}
 const siteText = (t) => fillText(t, CONFIG);
 const findPage = (slug) => (SITE.pages || []).find((pg) => pg.slug === slug);
-const pageUrl = (slug) => `/trang.html?p=${slug}`;
-const postUrl = (slug) => `/bai-viet.html?p=${encodeURIComponent(slug)}`;
+// Đường dẫn đẹp (quy tắc chung trong site-rules.js)
+const urlData = () => ({ products: PRODUCTS, categories: CATEGORIES, lines: ACTIVITIES, pages: SITE.pages || [] });
+const pageUrl = (slug) => urls.page(slug);
+const postUrl = (slug) => urls.post(slug);
+const productUrl = (p) => urls.product(p);
+const catUrl = (c) => urls.category(c);
+const lineUrl = (l) => urls.line(l);
 // Blog hiện trên menu khi đã có bài đăng và chủ shop bật "Hiện trên menu"
 const blogOn = () => (CONFIG.posts || 0) > 0 && (SITE.blog || {}).showInMenu !== false;
 const blogTitle = () => (SITE.blog && SITE.blog.title) || 'Blog';
@@ -144,6 +149,8 @@ function el(tag, attrs = {}, ...children) {
     if (k === 'class') node.className = v;
     else if (k === 'style') node.style.cssText = v;
     else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    // Link kiểu cũ (/product.html?id=…) trong nội dung đã lưu → đổi sang đường dẫn đẹp
+    else if (k === 'href' && typeof v === 'string' && /^\/[a-z-]+\.html/.test(v) && typeof prettyHref === 'function') node.setAttribute(k, prettyHref(v, urlData()));
     else if (v !== false && v != null) node.setAttribute(k, v);
   }
   for (const c of children.flat()) {
@@ -174,8 +181,15 @@ function currentPath() { return location.pathname; }
 function currentSearch() { return location.search; }
 function navigate(url) { location.href = url; }
 function replaceQuery(qs) { history.replaceState(null, '', '?' + qs); }
+function replaceUrl(url) { history.replaceState(null, '', url); }
+// Trang đang mở (với đường dẫn đẹp, server báo qua window.ROUTE)
+const currentFile = () => (window.ROUTE && window.ROUTE.file) || currentPath().split('/').pop() || 'index.html';
 
-const param = (name) => new URLSearchParams(currentSearch()).get(name);
+const param = (name) => {
+  const r = window.ROUTE && window.ROUTE.params;
+  if (r && r[name] != null) return r[name];
+  return new URLSearchParams(currentSearch()).get(name);
+};
 const findProduct = (id) => PRODUCTS.find((p) => p.id === id);
 const discountPercent = (p) => (p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
 
@@ -352,23 +366,23 @@ function renderHeader() {
   if (!mount) return;
   const current = param('cat');
   const currentAct = param('act');
-  const onList = currentPath().includes('san-pham');
+  const onList = currentFile() === 'san-pham.html';
 
   // Menu: Tất cả · các dòng sản phẩm · Danh mục ▾ (sổ xuống)
   const nav = el(
     'nav',
     { class: 'nav', id: 'nav' },
-    el('a', { href: '/san-pham.html', class: onList && !current && !currentAct ? 'active' : '' }, 'Tất cả'),
+    el('a', { href: '/san-pham', class: onList && !current && !currentAct ? 'active' : '' }, 'Tất cả'),
     ACTIVITIES.map((a) =>
-      el('a', { href: `/san-pham.html?act=${a.id}`, class: onList && currentAct === a.id ? 'active' : '' }, a.name)
+      el('a', { href: lineUrl(a), class: onList && currentAct === a.id ? 'active' : '' }, a.name)
     ),
     el('div', { class: 'nav-drop' + (onList && current ? ' active' : '') },
       el('button', { type: 'button', class: 'nav-drop-btn', 'aria-haspopup': 'true' }, 'Danh mục ▾'),
       el('div', { class: 'nav-drop-menu' },
         CATEGORIES.map((c) =>
-          el('a', { href: `/san-pham.html?cat=${c.id}`, class: current === c.id ? 'active' : '' },
+          el('a', { href: catUrl(c), class: current === c.id ? 'active' : '' },
             el('span', { class: 'nav-emoji', 'aria-hidden': 'true' }, c.emoji || ''), c.name)))),
-    blogOn() ? el('a', { href: '/blog.html', class: /blog|bai-viet/.test(currentPath()) ? 'active' : '' }, blogTitle()) : ''
+    blogOn() ? el('a', { href: urls.blog(), class: /blog|bai-viet/.test(currentFile()) ? 'active' : '' }, blogTitle()) : ''
   );
 
   const search = el(
@@ -379,7 +393,7 @@ function renderHeader() {
       onsubmit: (e) => {
         e.preventDefault();
         const q = e.target.q.value.trim();
-        navigate('/san-pham.html' + (q ? `?q=${encodeURIComponent(q)}` : ''));
+        navigate('/san-pham' + (q ? `?q=${encodeURIComponent(q)}` : ''));
       },
     },
     el('input', { name: 'q', placeholder: SITE.searchPlaceholder || 'Tìm sản phẩm…', value: param('q') || '' }),
@@ -461,7 +475,7 @@ function renderDrawer() {
         el(
           'div',
           { class: 'line-item' },
-          el('a', { href: `/product.html?id=${l.id}`, class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product, 200)),
+          el('a', { href: productUrl(l.product), class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product, 200)),
           el(
             'div',
             { class: 'line-info' },
@@ -533,14 +547,14 @@ function renderFooter() {
           'div',
           {},
           el('h4', {}, 'Danh mục'),
-          CATEGORIES.map((c) => el('a', { href: `/san-pham.html?cat=${c.id}` }, c.name))
+          CATEGORIES.map((c) => el('a', { href: catUrl(c) }, c.name))
         ),
         el(
           'div',
           {},
           el('h4', {}, 'Hỗ trợ'),
           el('a', { href: '/tra-cuu.html' }, 'Tra cứu đơn hàng'),
-          blogOn() ? el('a', { href: '/blog.html' }, blogTitle()) : '',
+          blogOn() ? el('a', { href: urls.blog() }, blogTitle()) : '',
           (SITE.pages || []).filter((pg) => pg.footer).map((pg) => el('a', { href: pageUrl(pg.slug) }, pg.title))
         ),
         el(
@@ -590,7 +604,7 @@ function renderFooter() {
 function productCard(p) {
   const off = discountPercent(p);
   const out = p.stock <= 0;
-  const url = `/product.html?id=${p.id}`;
+  const url = productUrl(p);
   return el(
     'article',
     { class: 'card' },

@@ -85,7 +85,7 @@
           el('div', { class: 'sum-row' }, el('span', {}, 'Phí vận chuyển'), el('span', {}, o.shippingFee ? formatVND(o.shippingFee) : 'Miễn phí')),
           el('div', { class: 'sum-row sum-total' }, el('span', {}, 'Tổng cộng'), el('span', {}, formatVND(o.total)))
         ),
-        el('p', { style: 'text-align:center;margin-top:24px' }, el('a', { href: '/san-pham.html', class: 'btn btn-outline' }, 'Tiếp tục mua sắm'))
+        el('p', { style: 'text-align:center;margin-top:24px' }, el('a', { href: '/san-pham', class: 'btn btn-outline' }, 'Tiếp tục mua sắm'))
       );
 
       main.replaceChildren(...blocks);
