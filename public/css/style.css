@@ -840,3 +840,45 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .pc-log td { font-size: 13px; vertical-align: top; }
 .pc-content { max-width: 320px; word-break: break-word; color: #4b4f56; }
 .pc-ok { color: #2e7d32; font-weight: 600; } .pc-warn { color: #a15c00; font-weight: 600; } .pc-err { color: #c62828; font-weight: 600; } .pc-muted { color: var(--muted); }
+
+/* ---------- Ảnh bìa động (khi chưa có ảnh banner) ---------- */
+.hero-anim { background: linear-gradient(180deg, #0d1117 0%, #141b27 55%, #1a2333 100%); min-height: 560px; }
+.hero-anim .hero-mountains { display: none; }
+.hero-scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.hero-anim::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(13,17,23,.92) 0%, rgba(13,17,23,.6) 38%, rgba(13,17,23,0) 62%); }
+.hero-anim .hero-inner { padding-bottom: 150px; }
+.hero-ticker { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--yellow); color: var(--dark);
+  overflow: hidden; white-space: nowrap; font-weight: 800; font-size: 14px; letter-spacing: 1px; padding: 9px 0; }
+.hero-ticker .track { display: inline-block; animation: hs-ticker 36s linear infinite; }
+.hero-ticker b { color: var(--orange); margin: 0 14px; }
+@keyframes hs-ticker { to { transform: translateX(-50%); } }
+.hero-scene .far { animation: hs-drift 26s ease-in-out infinite alternate; }
+.hero-scene .mid { animation: hs-drift 34s ease-in-out infinite alternate-reverse; }
+@keyframes hs-drift { from { transform: translateX(-18px); } to { transform: translateX(18px); } }
+.hero-scene .star { animation: hs-twinkle 3.5s ease-in-out infinite; }
+@keyframes hs-twinkle { 50% { opacity: .15; } }
+.hero-scene .peak, .hero-scene .race { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: hs-pop .6s cubic-bezier(.3,1.6,.5,1) forwards; }
+@keyframes hs-pop { from { opacity: 0; transform: translateY(14px) scale(.8); } to { opacity: 1; transform: none; } }
+.hero-scene .pulse { transform-box: fill-box; transform-origin: center; animation: hs-pulse 2.2s ease-out infinite; }
+@keyframes hs-pulse { from { transform: scale(.6); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+.hero-scene .flag { transform-box: fill-box; transform-origin: 0 50%; animation: hs-wave 1.6s ease-in-out infinite alternate; }
+@keyframes hs-wave { from { transform: skewY(-4deg) scaleX(.94); } to { transform: skewY(4deg) scaleX(1); } }
+.hero-scene .runline { stroke-dasharray: 6 10; animation: hs-run 1.2s linear infinite; }
+@keyframes hs-run { to { stroke-dashoffset: -16; } }
+@media (max-width: 760px) {
+  .hero-anim { min-height: 620px; }
+  .hero-anim::after { background: linear-gradient(180deg, rgba(13,17,23,.95) 0%, rgba(13,17,23,.8) 50%, rgba(13,17,23,0) 66%); }
+  .hero-anim .hero-inner { padding: 40px 18px 280px; }
+  .hero-scene { top: auto; height: 340px; }
+  .hero-scene .lbl { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-scene *, .hero-ticker .track { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
+}
+
+/* Nền vẽ mờ trong thẻ bộ môn (khi thẻ chưa có ảnh) */
+.line-bg { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform .6s ease; pointer-events: none; }
+.line-card:hover .line-bg { transform: scale(1.05); }
+.line-card .line-emoji { z-index: 1; }
+.line-card .line-info { position: relative; z-index: 1; text-shadow: 0 1px 8px rgba(0,0,0,.25); }

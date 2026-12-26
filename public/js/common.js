@@ -644,3 +644,115 @@ async function startPage({ needProducts = true } = {}) {
   renderFooter();
   renderDrawer();
 }
+
+// ---------- Ảnh bìa động (khi chưa có ảnh banner) & nền mờ 3 thẻ bộ môn ----------
+// Tên cung và độ cao sửa trong trang quản lý → Cài đặt web → Banner. 5 đỉnh xếp từ thấp lên cao, đỉnh cuối cắm cờ.
+const HERO_SCENE_DEFAULT = {
+  peaks: [
+    { name: 'Samu U Bò', height: '2.756m' }, { name: 'Ngũ Chỉ Sơn', height: '2.858m' },
+    { name: 'Lùng Cúng', height: '2.913m' }, { name: 'Phu Sa Phìn', height: '2.868m' },
+    { name: 'Kỳ Quan San', height: '3.046m · nóc nhà' },
+  ],
+  races: [{ name: 'VMM · Sa Pa' }, { name: 'VTM · Mộc Châu' }],
+};
+function heroSceneData(scene) {
+  const s = scene && Array.isArray(scene.peaks) ? scene : HERO_SCENE_DEFAULT;
+  const pick = (arr, n, keys) => Array.from({ length: n }, (_, i) => {
+    const o = (arr || [])[i] || {}; const r = {};
+    keys.forEach((k) => { r[k] = String(o[k] || '').trim(); }); return r;
+  });
+  return { peaks: pick(s.peaks, 5, ['name', 'height']), races: pick(s.races, 2, ['name']) };
+}
+function heroSceneSVG(scene) {
+  const { peaks, races } = heroSceneData(scene);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const W = (t, k, min) => Math.max(Math.round(String(t).length * k + 30), min);
+  const trail = 'M560 520 Q620 470 680 430 T760 333 Q800 380 835 393 T900 288 Q935 330 965 338 T1030 253 Q1065 300 1100 318 T1170 298 Q1205 340 1235 343 T1300 198';
+  const spots = [[760, 330, 2.0], [900, 285, 3.4], [1030, 250, 4.6], [1170, 295, 5.7]];
+  const small = spots.map(([x, y, d], i) => {
+    const p = peaks[i];
+    const w = W(p.name, 10, p.height ? Math.max(110, W(p.height, 8, 0)) : 110);
+    const label = !p.name ? '' : `<rect class="lbl" x="${x - w / 2}" y="${y - (p.height ? 66 : 50)}" width="${w}" height="${p.height ? 48 : 32}" rx="12" fill="#121417" stroke="#ffc21a" stroke-width="1.5"/>
+      <text class="lbl" x="${x}" y="${y - (p.height ? 44 : 28)}" font-size="17" fill="#fff">${esc(p.name)}</text>
+      ${p.height ? `<text class="lbl" x="${x}" y="${y - 26}" font-size="13" fill="#ffc21a">▲ ${esc(p.height)}</text>` : ''}`;
+    return `<g class="peak" style="animation-delay:${d}s"><circle class="pulse" cx="${x}" cy="${y}" r="6" fill="#ffc21a"/><circle cx="${x}" cy="${y}" r="5" fill="#ffc21a"/>${label}</g>`;
+  }).join('');
+  const top = peaks[4];
+  const tw = Math.max(W(top.name, 10.5, 164), W(top.height, 8, 0));
+  const topLabel = !top.name ? '' : `<rect class="lbl" x="${1300 - tw / 2}" y="${top.height ? 72 : 90}" width="${tw}" height="${top.height ? 54 : 36}" rx="14" fill="#ff6b1a"/>
+    <text class="lbl" x="1300" y="${top.height ? 96 : 114}" font-size="18" fill="#fff">${esc(top.name)}</text>
+    ${top.height ? `<text class="lbl" x="1300" y="116" font-size="14" fill="#121417">▲ ${esc(top.height)}</text>` : ''}`;
+  const raceAt = [[838, 552, 7.8], [1174, 518, 8.3]];
+  const raceTags = races.map((r, i) => {
+    if (!r.name) return '';
+    const [cx, cy, d] = raceAt[i]; const w = W(r.name, 9.5, 120);
+    return `<g class="race lbl" style="animation-delay:${d}s"><rect x="${cx - w / 2}" y="${cy - 22}" width="${w}" height="44" rx="8" fill="#fff"/><rect x="${cx - w / 2}" y="${cy - 22}" width="${w}" height="12" rx="6" fill="#1f6fe0"/><text x="${cx}" y="${cy + 14}" font-size="17" fill="#121417">${esc(r.name)}</text></g>`;
+  }).join('');
+  return `<svg class="hero-scene" viewBox="0 0 1440 620" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="hsFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3d63"/><stop offset="1" stop-color="#18233a"/></linearGradient>
+    <linearGradient id="hsMid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f4a7a"/><stop offset="1" stop-color="#1b2944"/></linearGradient>
+    <linearGradient id="hsNear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2130"/><stop offset="1" stop-color="#0f131a"/></linearGradient>
+    <radialGradient id="hsSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffc21a" stop-opacity=".55"/><stop offset="1" stop-color="#ff6b1a" stop-opacity="0"/></radialGradient>
+    <filter id="hsGlow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <g fill="#fff"><circle class="star" cx="760" cy="60" r="1.6"/><circle class="star" cx="880" cy="110" r="1.2" style="animation-delay:1s"/><circle class="star" cx="1010" cy="50" r="1.4" style="animation-delay:2s"/><circle class="star" cx="1180" cy="90" r="1.2" style="animation-delay:.5s"/><circle class="star" cx="1390" cy="60" r="1.6" style="animation-delay:1.6s"/><circle class="star" cx="640" cy="130" r="1.1" style="animation-delay:2.4s"/></g>
+  <circle cx="1300" cy="200" r="190" fill="url(#hsSun)"/>
+  <path class="far" fill="url(#hsFar)" d="M-40 420 L120 330 L230 380 L380 290 L520 360 L640 280 L760 340 L880 250 L1010 300 L1120 230 L1250 290 L1380 220 L1480 270 L1480 620 L-40 620Z"/>
+  <g transform="translate(172.8 74.4) scale(.88)"><g class="mid">
+    <path fill="url(#hsMid)" d="M440 620 L560 450 L640 470 L760 330 L835 395 L900 285 L965 340 L1030 250 L1100 320 L1170 295 L1235 345 L1300 195 L1390 300 L1480 260 L1480 620Z"/>
+    <g fill="#e9eef7" opacity=".9"><path d="M760 330 L776 349 L766 346 L756 352 L748 344Z"/><path d="M900 285 L915 304 L905 300 L895 306 L887 298Z"/><path d="M1030 250 L1047 271 L1036 267 L1025 273 L1016 265Z"/><path d="M1170 295 L1184 311 L1175 308 L1166 313 L1158 307Z"/><path d="M1300 195 L1320 220 L1307 215 L1294 223 L1284 213Z"/></g>
+    <path fill="none" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" stroke="#ffc21a" stroke-width="3" stroke-linecap="round" filter="url(#hsGlow)" d="${trail}"><animate attributeName="stroke-dashoffset" from="1" to="0" dur="7s" begin=".4s" fill="freeze"/></path>
+    <g filter="url(#hsGlow)"><g transform="scale(1.35) translate(-12 -30)">
+      <circle cx="13" cy="4" r="4" fill="#ff6b1a"/><rect x="4" y="9" width="7" height="11" rx="2" fill="#ffc21a"/><path d="M12 9 L16 10 L15 20 L10 20Z" fill="#ff6b1a"/>
+      <path d="M14 20 L18 30 M12 20 L8 30" stroke="#ff6b1a" stroke-width="3" stroke-linecap="round"/><path d="M16 12 L21 15 L22 30" stroke="#e9eef7" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    </g><animateMotion dur="7s" begin=".4s" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="linear" path="${trail}"/></g>
+    <g font-weight="800" text-anchor="middle">${small}
+      <g class="peak" style="animation-delay:7.2s"><circle class="pulse" cx="1300" cy="195" r="7" fill="#ff6b1a"/><circle cx="1300" cy="195" r="6" fill="#ff6b1a"/>
+        <path d="M1300 196 L1300 140" stroke="#e9eef7" stroke-width="2.5"/>
+        <g class="flag"><rect x="1301" y="140" width="40" height="27" fill="#da251d"/><path fill="#ffff00" d="M1321 145.5 L1323.2 151.3 L1329.4 151.4 L1324.5 155.2 L1326.3 161.1 L1321 157.6 L1315.7 161.1 L1317.5 155.2 L1312.6 151.4 L1318.8 151.3Z"/></g>
+        ${topLabel}</g>
+    </g>
+  </g></g>
+  <path fill="url(#hsNear)" d="M380 620 L520 540 Q640 500 760 528 Q900 560 1040 515 Q1180 470 1300 505 Q1400 530 1480 500 L1480 620Z"/>
+  <path class="runline" fill="none" stroke="#1f6fe0" stroke-width="3" stroke-linecap="round" d="M520 585 Q660 540 780 560 Q920 585 1050 548 Q1190 510 1320 540 Q1410 560 1480 545"/>
+  <g font-weight="800" text-anchor="middle">${raceTags}</g>
+</svg>`;
+}
+// Dải chữ chạy dưới ảnh bìa: tên cung (kèm độ cao) và giải chạy
+function heroTickerItems(scene) {
+  const { peaks, races } = heroSceneData(scene);
+  const up = (t) => t.toLocaleUpperCase('vi');
+  return [...peaks.slice().reverse().filter((p) => p.name).map((p) => ({ t: up(p.name + (p.height ? ' ' + p.height.split('·')[0].trim() : '')), m: '▲' })),
+    ...races.filter((r) => r.name).map((r) => ({ t: up(r.name.replace(/\s*·\s*/g, ' ')), m: '●' }))];
+}
+// Nền mờ cho thẻ bộ môn: road (chạy bộ), trail, trek
+function lineBgKind(id, i) {
+  const s = String(id || '');
+  if (/trail/.test(s)) return 'trail';
+  if (/trek|leo|hik/.test(s)) return 'trek';
+  if (/chay|run/.test(s)) return 'road';
+  return ['road', 'trail', 'trek'][i % 3];
+}
+function lineBgSVG(kind) {
+  const art = {
+    road: `<g fill="#fff" opacity=".07"><rect x="10" y="70" width="34" height="90"/><rect x="48" y="40" width="26" height="120"/><rect x="78" y="85" width="30" height="75"/><rect x="250" y="60" width="28" height="100"/><rect x="282" y="30" width="34" height="130"/><rect x="320" y="75" width="24" height="85"/><rect x="348" y="50" width="40" height="110"/></g>
+      <g fill="#fff" opacity=".09"><rect x="54" y="50" width="4" height="5"/><rect x="62" y="50" width="4" height="5"/><rect x="54" y="62" width="4" height="5"/><rect x="62" y="74" width="4" height="5"/><rect x="290" y="40" width="4" height="5"/><rect x="300" y="40" width="4" height="5"/><rect x="290" y="54" width="4" height="5"/><rect x="308" y="68" width="4" height="5"/><rect x="356" y="60" width="4" height="5"/><rect x="368" y="60" width="4" height="5"/><rect x="356" y="74" width="4" height="5"/></g>
+      <path d="M170 160 L230 160 L400 240 L0 240Z" fill="#fff" opacity=".06"/><path d="M170 160 L0 240 M230 160 L400 240" stroke="#fff" stroke-width="2" opacity=".18"/>
+      <path d="M200 162 L200 240" stroke="#ffc21a" stroke-width="4" stroke-dasharray="10 12" opacity=".35"/>
+      <g opacity=".22" stroke="#fff" stroke-width="2" fill="none"><path d="M200 96 L200 160"/><rect x="184" y="80" width="32" height="18" rx="3"/></g>
+      <text x="200" y="93" font-size="11" font-weight="800" fill="#fff" opacity=".3" text-anchor="middle">42K</text>`,
+    trail: `<g fill="none" stroke="#fff" stroke-width="1.2" opacity=".1"><path d="M-20 60 C60 20 120 90 200 50 S330 10 420 50"/><path d="M-20 80 C60 40 120 110 200 70 S330 30 420 70"/><path d="M-20 100 C60 60 120 130 200 90 S330 50 420 90"/><ellipse cx="320" cy="40" rx="40" ry="16"/><ellipse cx="320" cy="40" rx="22" ry="8"/></g>
+      <path d="M0 240 L0 180 L70 120 L120 160 L190 90 L250 150 L310 100 L400 170 L400 240Z" fill="#fff" opacity=".08"/>
+      <path d="M0 240 L0 210 L90 165 L160 200 L240 150 L320 195 L400 175 L400 240Z" fill="#000" opacity=".12"/>
+      <path d="M184 96 L190 90 L197 98 L192 96 L188 100Z M304 106 L310 100 L317 108 L312 105 L308 109Z" fill="#fff" opacity=".35"/>
+      <path d="M30 230 Q90 200 120 175 T190 95" fill="none" stroke="#ffc21a" stroke-width="3" stroke-dasharray="6 8" stroke-linecap="round" opacity=".45"/><circle cx="190" cy="92" r="4" fill="#ffc21a" opacity=".6"/>`,
+    trek: `<circle cx="90" cy="60" r="26" fill="#fff" opacity=".1"/>
+      <path d="M0 170 L80 110 L140 150 L220 80 L300 140 L360 105 L400 130 L400 240 L0 240Z" fill="#fff" opacity=".07"/>
+      <g fill="#000" opacity=".14"><path d="M20 240 L45 150 L70 240Z M55 240 L85 135 L115 240Z M100 240 L122 170 L144 240Z"/><path d="M290 240 L318 145 L346 240Z M330 240 L360 125 L390 240Z M370 240 L395 160 L420 240Z"/></g>
+      <g fill="none" stroke="#fff" stroke-width="2" opacity=".22" stroke-linejoin="round"><path d="M175 205 L210 160 L245 205Z"/><path d="M210 160 L210 205"/><path d="M200 205 L210 185 L220 205"/></g>
+      <path d="M150 207 L270 207" stroke="#fff" stroke-width="1.5" opacity=".18"/>
+      <g fill="#ffc21a" opacity=".35"><ellipse cx="160" cy="232" rx="4" ry="7" transform="rotate(-15 160 232)"/><ellipse cx="178" cy="224" rx="4" ry="7" transform="rotate(-15 178 224)"/><ellipse cx="250" cy="228" rx="4" ry="7" transform="rotate(20 250 228)"/><ellipse cx="268" cy="236" rx="4" ry="7" transform="rotate(20 268 236)"/></g>`,
+  }[kind] || '';
+  return `<svg class="line-bg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art}</svg>`;
+}

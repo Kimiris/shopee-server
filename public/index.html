@@ -106,6 +106,15 @@
       if (hero.image) {
         $('hero').classList.add('hero-photo');
         $('hero').style.backgroundImage = `linear-gradient(90deg, rgba(10,11,13,.82) 0%, rgba(10,11,13,.45) 55%, rgba(10,11,13,.15) 100%), url("${hero.image}")`;
+      } else {
+        // Chưa có ảnh: ảnh bìa động (người leo núi, tên cung, độ cao) + dải chữ chạy
+        $('hero').classList.add('hero-anim');
+        $('hero').insertAdjacentHTML('afterbegin', heroSceneSVG(hero.scene));
+        const items = heroTickerItems(hero.scene);
+        if (items.length) {
+          const one = () => items.flatMap((x) => [el('span', {}, x.t), el('b', {}, x.m)]);
+          $('hero').append(el('div', { class: 'hero-ticker', 'aria-hidden': 'true' }, el('div', { class: 'track' }, ...one(), ...one())));
+        }
       }
       $('hero-inner').replaceChildren(
         hero.badge ? el('span', { class: 'hero-tag' }, siteText(hero.badge)) : '',
@@ -120,14 +129,18 @@
       // Dòng sản phẩm
       text('lines-title', H.linesTitle); text('lines-sub', H.linesSub);
       $('lines-section').hidden = !ACTIVITIES.length;
-      $('line-grid').replaceChildren(...ACTIVITIES.map((a) =>
-        el('a', { class: 'line-card' + (a.image ? ' has-img' : ''), href: `/san-pham.html?act=${a.id}`,
+      $('line-grid').replaceChildren(...ACTIVITIES.map((a, i) => {
+        const card = el('a', { class: 'line-card' + (a.image ? ' has-img' : ''), href: `/san-pham.html?act=${a.id}`,
           style: a.image ? `background-image:linear-gradient(180deg,rgba(10,11,13,0) 30%,rgba(10,11,13,.85) 100%),url("${a.image}")` : '' },
           a.image ? '' : el('span', { class: 'line-emoji', 'aria-hidden': 'true' }, a.emoji || '🏷️'),
           el('div', { class: 'line-info' },
             el('b', {}, a.name),
             a.desc ? el('small', {}, a.desc) : '',
-            el('span', { class: 'line-more' }, `${count((p) => (p.activities || []).includes(a.id))} sản phẩm →`)))));
+            el('span', { class: 'line-more' }, `${count((p) => (p.activities || []).includes(a.id))} sản phẩm →`)));
+        // Chưa có ảnh: nền vẽ mờ hợp với bộ môn (đường nhựa / núi / rừng)
+        if (!a.image) card.insertAdjacentHTML('afterbegin', lineBgSVG(lineBgKind(a.id, i)));
+        return card;
+      }));
 
       // Danh mục
       text('cats-title', H.catsTitle); text('cats-sub', H.catsSub);

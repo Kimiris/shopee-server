@@ -136,6 +136,17 @@
     const hero = {
       badge: str(h.badge, 60), title: heroTitle, subtitle: str(h.subtitle, 300), image: img(h.image),
       v: 2,
+      // Ảnh bìa động: 5 đỉnh (thấp → cao, đỉnh cuối cắm cờ) và 2 giải chạy. Ô trống thì không hiện nhãn.
+      scene: h.scene && typeof h.scene === 'object' ? {
+        peaks: Array.from({ length: 5 }, (_, i) => {
+          const x = (Array.isArray(h.scene.peaks) ? h.scene.peaks : [])[i] || {};
+          return { name: str(x.name, 30), height: str(x.height, 24) };
+        }),
+        races: Array.from({ length: 2 }, (_, i) => {
+          const x = (Array.isArray(h.scene.races) ? h.scene.races : [])[i] || {};
+          return { name: str(x.name, 30) };
+        }),
+      } : undefined,
       buttons: (Array.isArray(h.buttons) ? h.buttons : []).slice(0, 3)
         .map((x) => ({ label: str(x && x.label, 30), link: link(x && x.link) }))
         .filter((x) => x.label && x.link),
