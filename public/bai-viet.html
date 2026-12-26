@@ -22,7 +22,7 @@
         [post, all] = await Promise.all([api('/api/posts/' + encodeURIComponent(param('p') || '')), api('/api/posts')]);
       } catch (e) {
         box.replaceChildren(el('div', { class: 'empty' }, el('div', { style: 'font-size:48px' }, '📝'),
-          el('p', {}, 'Không tìm thấy bài viết này.'), el('a', { href: '/blog.html', class: 'btn btn-primary' }, 'Xem các bài khác')));
+          el('p', {}, 'Không tìm thấy bài viết này.'), el('a', { href: urls.blog(), class: 'btn btn-primary' }, 'Xem các bài khác')));
         return;
       }
       document.title = `${post.title} – ${CONFIG.shopName}`;
@@ -36,11 +36,11 @@
 
       const copy = async () => { try { await navigator.clipboard.writeText(url); toast('Đã chép link bài viết'); } catch { toast(url); } };
       box.replaceChildren(
-        el('nav', { class: 'breadcrumb' }, el('a', { href: '/' }, 'Trang chủ'), ' / ', el('a', { href: '/blog.html' }, blogTitle()),
-          post.topic ? [' / ', el('a', { href: `/blog.html?chu-de=${encodeURIComponent(post.topic)}` }, post.topic)] : ''),
+        el('nav', { class: 'breadcrumb' }, el('a', { href: '/' }, 'Trang chủ'), ' / ', el('a', { href: urls.blog() }, blogTitle()),
+          post.topic ? [' / ', el('a', { href: urls.blog(post.topic) }, post.topic)] : ''),
         el('article', { class: 'article' },
           el('header', { class: 'article-head' },
-            post.topic ? el('a', { class: 'post-topic', href: `/blog.html?chu-de=${encodeURIComponent(post.topic)}` }, post.topic) : '',
+            post.topic ? el('a', { class: 'post-topic', href: urls.blog(post.topic) }, post.topic) : '',
             el('h1', {}, post.title),
             el('div', { class: 'article-meta' }, `${CONFIG.shopName} · ${formatDate(post.publishedAt)}`)),
           post.cover ? el('img', { class: 'article-cover', src: post.cover, alt: post.title }) : '',

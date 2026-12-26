@@ -232,7 +232,7 @@
                       (p.sizes || []).join(', ') || (p.colors?.length ? '' : el('span', { style: 'color:var(--muted)' }, '—'))),
                     el('td', {}, stockInput(p)),
                     el('td', {}, el('div', { class: 'row-actions' },
-                      el('a', { class: 'btn btn-outline btn-sm', href: `/product.html?id=${p.id}`, target: '_blank' }, 'Xem'),
+                      el('a', { class: 'btn btn-outline btn-sm', href: productUrl(p), target: '_blank' }, 'Xem'),
                       el('button', { class: 'btn btn-dark btn-sm', onclick: () => openEditor(p) }, 'Sửa'),
                       deleteButton(p)))
                   )))
@@ -380,6 +380,14 @@
       const input = (key, attrs = {}) =>
         el('input', { value: d[key] ?? '', ...attrs, oninput: (e) => { d[key] = e.target.value; } });
 
+      // Đường dẫn: sản phẩm mới tự tạo theo tên cho đến khi chủ shop tự sửa
+      let slugTouched = !isNew;
+      if (isNew) d.slug = '';
+      const slugInput = el('input', { value: d.slug || '', maxlength: 80, placeholder: 'tu-dong-theo-ten-san-pham',
+        oninput: (e) => { slugTouched = true; d.slug = e.target.value.trim() ? autoSlug(e.target.value) : ''; } });
+      slugInput.addEventListener('blur', () => { slugInput.value = d.slug || ''; });
+      const nameInput = input('name', { required: true, maxlength: 120, placeholder: 'Ví dụ: Giày chạy trail Grip X2' });
+      nameInput.addEventListener('input', () => { if (!slugTouched) { d.slug = autoSlug(d.name); slugInput.value = d.slug; } });
       const emojiInput = input('emoji', { maxlength: 8, oninput: (e) => { d.emoji = e.target.value; drawImage(); } });
       const colorInput = el('input', { type: 'color', value: d.color, style: 'width:100%;height:46px;border-radius:10px;border:1.5px solid var(--line);padding:4px',
         oninput: (e) => { d.color = e.target.value; drawImage(); } });
@@ -582,7 +590,9 @@
           ),
           el('div', {},
             errBox,
-            field('Tên sản phẩm *', input('name', { required: true, maxlength: 120, placeholder: 'Ví dụ: Giày chạy trail Grip X2' })),
+            field('Tên sản phẩm *', nameInput),
+            field('Đường dẫn trang (tốt cho Google)', el('div', { class: 'slug-row' }, el('span', { class: 'slug-pre' }, '/san-pham/'), slugInput),
+              el('small', { class: 'muted' }, 'Ngắn gọn, có từ khóa chính, không dấu. Ví dụ: tat-xo-ngon-chay-trail. Đổi đường dẫn thì link cũ vẫn tự chuyển sang link mới.')),
             el('div', { class: 'two' },
               field('Danh mục *', el('select', { onchange: (e) => { d.category = e.target.value; } },
                 ...CATEGORIES.map((c) => el('option', { value: c.id, selected: c.id === d.category }, c.name)))),

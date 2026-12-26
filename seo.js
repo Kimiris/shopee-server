@@ -9,6 +9,7 @@
 // =============================================================
 const fs = require('fs');
 const path = require('path');
+const { urls } = require('./public/js/site-rules.js');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -123,7 +124,7 @@ function pageMeta(file, req, ctx) {
     if (site.contact.hotline) org.contactPoint = { '@type': 'ContactPoint', telephone: site.contact.hotline, contactType: 'customer service', areaServed: 'VN', availableLanguage: 'Vietnamese' };
     m.jsonld.push(org, {
       '@context': 'https://schema.org', '@type': 'WebSite', name, url: base + '/',
-      potentialAction: { '@type': 'SearchAction', target: `${base}/san-pham.html?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+      potentialAction: { '@type': 'SearchAction', target: `${base}/san-pham?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
     });
   } else if (file === 'san-pham.html') {
     const cat = site.categories.find((c) => c.id === q.cat);
@@ -131,22 +132,23 @@ function pageMeta(file, req, ctx) {
     if (q.q) {
       m.title = withName(`Tìm "${String(q.q).slice(0, 60)}"`);
       m.index = false; // trang kết quả tìm kiếm không cần lên Google
-      m.url = base + '/san-pham.html';
+      m.url = base + '/san-pham';
     } else if (cat || line) {
       const it = cat || line;
       m.title = withName(cat ? it.name : `Phụ kiện ${it.name.toLowerCase()}`);
       if (it.seoText) m.description = plain(it.seoText);
       else if (it.desc) m.description = plain(`${it.name}: ${it.desc}. ${m.description}`);
       if (it.image) m.image = it.image;
-      m.url = `${base}/san-pham.html?${cat ? 'cat' : 'act'}=${encodeURIComponent(it.id)}`;
+      m.url = base + (cat ? urls.category(cat) : urls.line(line));
     } else {
       m.title = withName('Tất cả sản phẩm');
-      m.url = base + '/san-pham.html';
+      m.url = base + '/san-pham';
     }
   } else if (file === 'product.html') {
     const p = products.find((x) => x.id === q.id);
     if (!p) {
       m.title = withName('Không tìm thấy sản phẩm');
+      m.notFound = true;
       m.index = false;
     } else {
       const imgs = imagesOf(p).map((x) => absUrl(base, x)).filter(Boolean);
@@ -154,7 +156,7 @@ function pageMeta(file, req, ctx) {
       m.title = withName(p.name);
       m.description = plain(p.description) || plain(`${p.name} giá ${p.price.toLocaleString('vi-VN')}₫. ${m.description}`);
       if (imgs[0]) m.image = imgs[0];
-      m.url = `${base}/product.html?id=${encodeURIComponent(p.id)}`;
+      m.url = base + urls.product(p);
       m.type = 'product';
       m.extra.push(['product:price:amount', String(p.price)], ['product:price:currency', 'VND'],
         ['product:availability', p.stock > 0 ? 'in stock' : 'out of stock']);
@@ -186,7 +188,7 @@ function pageMeta(file, req, ctx) {
         '@context': 'https://schema.org', '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: base + '/' },
-          ...(cat ? [{ '@type': 'ListItem', position: 2, name: cat.name, item: `${base}/san-pham.html?cat=${encodeURIComponent(cat.id)}` }] : []),
+          ...(cat ? [{ '@type': 'ListItem', position: 2, name: cat.name, item: base + urls.category(cat) }] : []),
           { '@type': 'ListItem', position: cat ? 3 : 2, name: p.name, item: m.url },
         ],
       });
@@ -201,22 +203,23 @@ function pageMeta(file, req, ctx) {
     const blog = site.blog || { title: 'Blog' };
     m.title = withName(topic ? `${topic} – ${blog.title}` : blog.title);
     if (blog.intro) m.description = plain(blog.intro);
-    m.url = base + '/blog.html' + (topic ? `?chu-de=${encodeURIComponent(topic)}` : '');
+    m.url = base + urls.blog(topic);
     if (topic && !posts.some((p) => p.topic === topic)) m.index = false;
     if (posts[0] && posts[0].cover) m.image = posts[0].cover;
     m.jsonld.push({
-      '@context': 'https://schema.org', '@type': 'Blog', name: `${blog.title} – ${name}`, url: base + '/blog.html',
-      blogPost: posts.slice(0, 20).map((p) => ({ '@type': 'BlogPosting', headline: p.title, url: `${base}/bai-viet.html?p=${encodeURIComponent(p.slug)}`, datePublished: p.publishedAt })),
+      '@context': 'https://schema.org', '@type': 'Blog', name: `${blog.title} – ${name}`, url: base + urls.blog(),
+      blogPost: posts.slice(0, 20).map((p) => ({ '@type': 'BlogPosting', headline: p.title, url: base + urls.post(p.slug), datePublished: p.publishedAt })),
     });
   } else if (file === 'bai-viet.html') {
     const p = posts.find((x) => x.slug === q.p);
     if (!p) {
       m.title = withName('Không tìm thấy bài viết');
+      m.notFound = true;
       m.index = false;
     } else {
       m.title = withName(p.title);
       m.description = plain(p.excerpt) || plain(p.content);
-      m.url = `${base}/bai-viet.html?p=${encodeURIComponent(p.slug)}`;
+      m.url = base + urls.post(p.slug);
       m.type = 'article';
       const img = p.cover || (String(p.content).match(/!\[[^\]]*\]\(([^)\s]+)\)/) || [])[1];
       if (img) m.image = img;
@@ -234,7 +237,7 @@ function pageMeta(file, req, ctx) {
         '@context': 'https://schema.org', '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: base + '/' },
-          { '@type': 'ListItem', position: 2, name: (site.blog && site.blog.title) || 'Blog', item: base + '/blog.html' },
+          { '@type': 'ListItem', position: 2, name: (site.blog && site.blog.title) || 'Blog', item: base + urls.blog() },
           { '@type': 'ListItem', position: 3, name: p.title, item: m.url },
         ],
       });
@@ -243,11 +246,12 @@ function pageMeta(file, req, ctx) {
     const pg = site.pages.find((x) => x.slug === q.p);
     if (!pg) {
       m.title = withName('Không tìm thấy trang');
+      m.notFound = true;
       m.index = false;
     } else {
       m.title = withName(pg.title);
       m.description = plain(fillVars(pg.content, site)) || m.description;
-      m.url = `${base}/trang.html?p=${encodeURIComponent(pg.slug)}`;
+      m.url = base + urls.page(pg.slug);
       const img = String(pg.content).match(/!\[[^\]]*\]\(([^)\s]+)\)/);
       if (img) m.image = img[1];
     }
@@ -305,20 +309,23 @@ function headTags(file, req, ctx) {
     ...m.jsonld.map((j) => `<script type="application/ld+json">${safeJson(j)}</script>`),
     ...(PAGES[file].noTracking ? [] : trackingTags(t)),
   ];
-  return { html: tags.filter(Boolean).join('\n  '), index: m.index };
+  return { html: tags.filter(Boolean).join('\n  '), index: m.index, notFound: m.notFound };
 }
 
 // Gửi trang HTML đã điền sẵn SEO. Trả false nếu không phải trang cần xử lý.
-function renderPage(file, req, res, ctx) {
+function renderPage(file, req, res, ctx, route) {
   if (!PAGES[file]) return false;
   const raw = readPage(file);
-  const { html, index } = headTags(file, req, ctx);
+  let { html, index, notFound } = headTags(file, req, ctx);
+  // Đường dẫn đẹp: báo cho trang biết đang mở sản phẩm / danh mục nào (thay cho ?id=… trên địa chỉ)
+  if (route) html = `<script>window.ROUTE=${safeJson({ file, params: route.params || {} })};</script>\n  ` + html;
   // Bỏ thẻ <title> và meta robots có sẵn trong file, thay bằng bộ thẻ mới
   const out = raw
     .replace(/\s*<meta name="robots"[^>]*>/i, '')
     .replace(/\s*<meta name="description"[^>]*>/i, '')
     .replace(/<title>[^<]*<\/title>/i, html);
   res.set('Cache-Control', 'no-cache');
+  if (notFound) res.status(404); // sản phẩm / bài viết không còn: báo Google bỏ khỏi kết quả
   if (!index) res.set('X-Robots-Tag', 'noindex');
   res.type('html').send(out);
   return true;
@@ -345,26 +352,26 @@ const xml = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</
 function sitemapXml(req, ctx) {
   const { site, products, imagesOf } = ctx;
   const base = baseUrl(req);
-  const urls = [
+  const list = [
     { loc: base + '/', pri: '1.0' },
-    { loc: base + '/san-pham.html', pri: '0.8' },
-    ...site.lines.map((l) => ({ loc: `${base}/san-pham.html?act=${encodeURIComponent(l.id)}`, pri: '0.8' })),
-    ...site.categories.map((c) => ({ loc: `${base}/san-pham.html?cat=${encodeURIComponent(c.id)}`, pri: '0.8' })),
+    { loc: base + '/san-pham', pri: '0.8' },
+    ...site.lines.map((l) => ({ loc: base + urls.line(l), pri: '0.8' })),
+    ...site.categories.map((c) => ({ loc: base + urls.category(c), pri: '0.8' })),
     ...products.map((p) => ({
-      loc: `${base}/product.html?id=${encodeURIComponent(p.id)}`, pri: '0.9', lastmod: p.updatedAt || p.createdAt,
+      loc: base + urls.product(p), pri: '0.9', lastmod: p.updatedAt || p.createdAt,
       images: imagesOf(p).map((x) => absUrl(base, x)).filter(Boolean).slice(0, 10),
     })),
-    ...site.pages.map((pg) => ({ loc: `${base}/trang.html?p=${encodeURIComponent(pg.slug)}`, pri: '0.5' })),
-    ...(ctx.posts.length ? [{ loc: base + '/blog.html', pri: '0.7', lastmod: ctx.posts[0].updatedAt }] : []),
+    ...site.pages.map((pg) => ({ loc: base + urls.page(pg.slug), pri: '0.5' })),
+    ...(ctx.posts.length ? [{ loc: base + urls.blog(), pri: '0.7', lastmod: ctx.posts[0].updatedAt }] : []),
     ...ctx.posts.map((p) => ({
-      loc: `${base}/bai-viet.html?p=${encodeURIComponent(p.slug)}`, pri: '0.7', lastmod: p.updatedAt,
+      loc: base + urls.post(p.slug), pri: '0.7', lastmod: p.updatedAt,
       images: [p.cover, ...((String(p.content).match(/\/uploads\/[a-f0-9]{16}\.(?:jpg|png|webp)/g)) || [])]
         .filter(Boolean).map((x) => absUrl(base, x)).filter(Boolean).slice(0, 10),
     })),
   ];
   return '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
-    + urls.map((u) => `  <url><loc>${xml(u.loc)}</loc>`
+    + list.map((u) => `  <url><loc>${xml(u.loc)}</loc>`
       + (u.lastmod && !Number.isNaN(Date.parse(u.lastmod)) ? `<lastmod>${new Date(u.lastmod).toISOString().slice(0, 10)}</lastmod>` : '')
       + `<priority>${u.pri}</priority>`
       + (u.images || []).map((i) => `<image:image><image:loc>${xml(i)}</image:loc></image:image>`).join('')
@@ -387,7 +394,7 @@ function feedXml(req, ctx) {
       `      <g:id>${xml(p.id)}</g:id>`,
       `      <g:title>${xml(p.name)}</g:title>`,
       `      <g:description>${xml(plain(p.description, 4900) || p.name)}</g:description>`,
-      `      <g:link>${xml(`${base}/product.html?id=${encodeURIComponent(p.id)}`)}</g:link>`,
+      `      <g:link>${xml(base + urls.product(p))}</g:link>`,
       imgs[0] ? `      <g:image_link>${xml(imgs[0])}</g:image_link>` : '',
       ...imgs.slice(1, 11).map((i) => `      <g:additional_image_link>${xml(i)}</g:additional_image_link>`),
       `      <g:availability>${p.stock > 0 ? 'in_stock' : 'out_of_stock'}</g:availability>`,

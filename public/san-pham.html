@@ -93,9 +93,9 @@
 
       function set(changes) {
         Object.assign(state, changes);
-        const qs = new URLSearchParams();
-        for (const [k, v] of Object.entries(state)) if (v) qs.set(k, v);
-        replaceQuery(qs);
+        // Đổi địa chỉ theo bộ lọc: /do-chay-trail, /mu?sort=new, /san-pham?q=…
+        replaceUrl(urls.list(urlData(), state));
+        window.ROUTE = null; // từ giờ đọc bộ lọc theo địa chỉ mới
         render();
       }
 

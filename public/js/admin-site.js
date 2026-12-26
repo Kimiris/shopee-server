@@ -79,7 +79,7 @@ function richEditor(opts) {
     onchange: (e) => {
       const p = products.find((x) => x.id === e.target.value);
       e.target.value = '';
-      if (p) surround('[', `](/product.html?id=${p.id})`, p.name);
+      if (p) surround('[', `](${productUrl(p)})`, p.name);
     } }, el('option', { value: '' }, '🛒 Link sản phẩm…'), ...products.map((p) => el('option', { value: p.id }, p.name))) : '';
   const tool = (label, title, fn) => el('button', { type: 'button', class: 'tool-btn', title, onclick: fn }, label);
   const toolbar = el('div', { class: 'toolbar' },
@@ -92,7 +92,7 @@ function richEditor(opts) {
     tool('▦ Bảng', 'Chèn bảng (ví dụ bảng size)', () => block('| Size | Cỡ giày | Chiều dài bàn chân |\n|---|---|---|\n| S | 35 – 38 | 22 – 24 cm |\n| M | 39 – 42 | 24,5 – 26,5 cm |')),
     tool('💬 Ghi chú', 'Ô ghi chú màu vàng', () => linePrefix('> ')),
     tool('🔗 Link', 'Chèn link', () => {
-      const url = window.prompt('Dán link (https://… hoặc /trang.html?p=…):', 'https://');
+      const url = window.prompt('Dán link (https://… hoặc /gioi-thieu):', 'https://');
       if (url && url !== 'https://') surround('[', `](${url.trim()})`, 'chữ hiện ra');
     }),
     productSel,
@@ -122,7 +122,7 @@ async function renderSiteSettings(main, deps) {
   }
   const S = siteDraft;
   S.hero.buttons = S.hero.buttons || [];
-  while (S.hero.buttons.length < 3) S.hero.buttons.push({ label: '', link: '/san-pham.html' });
+  while (S.hero.buttons.length < 3) S.hero.buttons.push({ label: '', link: '/san-pham' });
   if (!S.hero.scene) S.hero.scene = JSON.parse(JSON.stringify(HERO_SCENE_DEFAULT));
   let saving = false;
 
@@ -209,16 +209,18 @@ async function renderSiteSettings(main, deps) {
 
   // Chọn link: chọn nhanh trang trong web, hoặc tự gõ link khác
   function linkPicker(obj, key) {
+    // Link kiểu cũ (/san-pham.html?act=…) → đường dẫn đẹp; lưu lại ở lần bấm Lưu tới
+    if (obj[key]) obj[key] = prettyHref(obj[key], { products: PRODUCTS, categories: S.categories, lines: S.lines, pages: S.pages });
     const opts = [
-      ['/san-pham.html', 'Tất cả sản phẩm'],
-      ['/san-pham.html?sort=new', 'Hàng mới về'],
-      ...S.lines.filter((l) => l.id).map((l) => [`/san-pham.html?act=${l.id}`, `Dòng sản phẩm: ${l.name}`]),
-      ...S.categories.filter((c) => c.id).map((c) => [`/san-pham.html?cat=${c.id}`, `Danh mục: ${c.name}`]),
+      ['/san-pham', 'Tất cả sản phẩm'],
+      ['/san-pham?sort=new', 'Hàng mới về'],
+      ...S.lines.filter((l) => l.id).map((l) => [urls.line(l), `Dòng sản phẩm: ${l.name}`]),
+      ...S.categories.filter((c) => c.id).map((c) => [urls.category(c), `Danh mục: ${c.name}`]),
       ...S.pages.filter((p) => p.slug).map((p) => [pageUrl(p.slug), `Trang: ${p.title}`]),
       ['/tra-cuu.html', 'Tra cứu đơn hàng'],
     ];
     const known = opts.some((o) => o[0] === obj[key]);
-    const custom = el('input', { value: obj[key] || '', placeholder: 'https://… hoặc /san-pham.html?q=tất', hidden: known,
+    const custom = el('input', { value: obj[key] || '', placeholder: 'https://… hoặc /san-pham?q=tất', hidden: known,
       oninput: (e) => { obj[key] = e.target.value; markDirty(); } });
     const sel = el('select', {
       onchange: (e) => {

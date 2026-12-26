@@ -14,6 +14,7 @@ const images = require('./images');
 const createReviews = require('./reviews');
 const {
   mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, cleanSite, cleanPost, postImages, postSummary, publishedPosts,
+  urls, autoSlug, resolveRoute, legacyUrl,
 } = require('./public/js/site-rules.js');
 const fs = require('fs');
 const path = require('path');
@@ -95,6 +96,34 @@ const seoCtx = () => {
   const products = getProducts();
   return { products, site: getSite(products), imagesOf, posts: publishedPosts(getPosts()), reviewSummary: (id) => reviews.summary(id) };
 };
+// Dữ liệu để đọc / tạo đường dẫn đẹp
+const urlData = (ctx) => ({ products: ctx.products, categories: ctx.site.categories, lines: ctx.site.lines, pages: ctx.site.pages });
+// Địa chỉ kiểu cũ (/product.html?id=…, /san-pham.html?cat=…) → chuyển hẳn (301) sang địa chỉ đẹp
+app.get(['/index.html', '/product.html', '/san-pham.html', '/blog.html', '/bai-viet.html', '/trang.html'], (req, res, next) => {
+  try {
+    const to = legacyUrl(req.path.slice(1), req.query, urlData(seoCtx()));
+    if (to) return res.redirect(301, to);
+  } catch (e) { console.error('Lỗi đổi địa chỉ', e.message); }
+  next();
+});
+// Địa chỉ đẹp: /san-pham/<tên>, /<danh-mục>, /<dòng-sản-phẩm>, /kien-thuc/<bài>, /<trang>
+app.get(/^\/(?:[A-Za-z0-9%-]+(?:\/[A-Za-z0-9%-]+)?)?\/?$/, (req, res, next) => {
+  try {
+    const ctx = seoCtx();
+    const r = resolveRoute(req.path, urlData(ctx));
+    if (!r) return next();
+    const qi = req.originalUrl.indexOf('?');
+    const search = qi >= 0 ? req.originalUrl.slice(qi) : '';
+    if (r.redirect) return res.redirect(301, r.redirect + search);
+    // Bỏ dấu / ở cuối (/san-pham/ → /san-pham) để mỗi trang chỉ có một địa chỉ
+    if (req.path.length > 1 && req.path.endsWith('/')) return res.redirect(301, req.path.replace(/\/+$/, '') + search);
+    req.query = { ...req.query, ...r.params };
+    if (!seo.renderPage(r.file, req, res, ctx, r)) next();
+  } catch (e) {
+    console.error('Lỗi trang', req.path, e.message);
+    next();
+  }
+});
 app.get(['/', '/*.html'], (req, res, next) => {
   const file = req.path === '/' ? 'index.html' : req.path.slice(1);
   try {
@@ -563,6 +592,10 @@ function cleanProduct(body) {
     .map((x) => ({ q: String((x && x.q) || '').trim().slice(0, 200), a: String((x && x.a) || '').trim().slice(0, 1000) }))
     .filter((x) => x.q && x.a).slice(0, 10);
   if (faq.length) product.faq = faq;
+  // Đường dẫn trang sản phẩm (/san-pham/<đường-dẫn>): để trống thì tự tạo từ tên
+  const slug = String(body.slug || '').trim().toLowerCase();
+  if (slug && (!SLUG.test(slug) || slug.length > 80)) err('Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch ngang (tối đa 80 ký tự).');
+  product.slug = slug || autoSlug(name);
   if (oldPrice) product.oldPrice = oldPrice;
   if (v.colors.length) product.colors = v.colors;
   if (v.stockBy) product.stockBy = v.stockBy;
@@ -608,6 +641,14 @@ function sendError(res, e) {
   if (!e.status) console.error(e);
 }
 
+// Đường dẫn không trùng sản phẩm khác (kể cả đường dẫn cũ còn đang chuyển hướng)
+function uniqueSlug(products, slug, selfId) {
+  const taken = (s) => products.some((p) => p.id !== selfId && (p.slug === s || p.id === s || (p.oldSlugs || []).includes(s)));
+  let out = slug;
+  for (let i = 2; taken(out); i++) out = `${slug}-${i}`;
+  return out;
+}
+
 // Thêm sản phẩm mới
 app.post('/api/admin/products', requireAdmin, (req, res) => {
   try {
@@ -615,6 +656,7 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
     const data = cleanProduct(req.body || {});
     let id = slugify(data.name);
     for (let i = 2; products.some((p) => p.id === id); i++) id = `${slugify(data.name)}-${i}`;
+    data.slug = uniqueSlug(products, data.slug, id);
     const product = { id, ...data, ...(data.isNew ? { newSince: new Date().toISOString() } : {}) };
     products.unshift(product); // sản phẩm mới lên đầu danh sách
     saveProducts(products);
@@ -634,7 +676,11 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
     const was = products[i];
     // Giữ ngày bắt đầu "Mới" nếu nhãn vẫn còn hiệu lực; bật lại thì tính lại 30 ngày từ hôm nay
     const newSince = data.isNew ? (stillNew(was) && was.newSince) || new Date().toISOString() : undefined;
-    products[i] = { id: was.id, ...data, ...(newSince ? { newSince } : {}) };
+    // Đổi đường dẫn: giữ đường dẫn cũ để link cũ (Google, Facebook) tự chuyển sang đường dẫn mới
+    data.slug = uniqueSlug(products, data.slug, was.id);
+    const oldSlugs = [...new Set([...(was.oldSlugs || []), ...(was.slug && was.slug !== data.slug ? [was.slug] : [])])]
+      .filter((x) => x !== data.slug).slice(-20);
+    products[i] = { id: was.id, ...data, ...(oldSlugs.length ? { oldSlugs } : {}), ...(newSince ? { newSince } : {}) };
     saveProducts(products);
     removeUnusedImages(oldImages, products);
     res.json(products[i]);
@@ -755,7 +801,7 @@ app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Không tìm thấy' });
   res.status(404).type('html').send(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Không tìm thấy trang</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f5f1;color:#15171a;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:20px}a{display:inline-block;margin:6px;padding:12px 20px;border-radius:999px;background:#ff6b1a;color:#fff;text-decoration:none;font-weight:700}a.o{background:#fff;color:#15171a;border:2px solid #15171a}</style></head>
-<body><div><div style="font-size:56px">🧭</div><h1>Không tìm thấy trang này</h1><p>Địa chỉ có thể bị gõ sai hoặc trang đã được đổi.</p><a href="/">Về trang chủ</a><a class="o" href="/san-pham.html">Xem sản phẩm</a></div></body></html>`);
+<body><div><div style="font-size:56px">🧭</div><h1>Không tìm thấy trang này</h1><p>Địa chỉ có thể bị gõ sai hoặc trang đã được đổi.</p><a href="/">Về trang chủ</a><a class="o" href="/san-pham">Xem sản phẩm</a></div></body></html>`);
 });
 
 // Sản phẩm cũ đang gắn "Mới" mà chưa có ngày bắt đầu: tính từ hôm nay
@@ -764,6 +810,18 @@ app.use((req, res) => {
   if (ps.some((p) => p.isNew && !p.newSince)) {
     const now = new Date().toISOString();
     saveProducts(ps.map((p) => (p.isNew && !p.newSince ? { ...p, newSince: now } : p)));
+  }
+}
+
+// Đường dẫn đẹp cho sản phẩm chưa có: lấy theo bảng soạn sẵn (noi-dung-them/duong-dan.json), không có thì tự tạo từ tên
+{
+  const ps = getProducts();
+  if (ps.some((p) => !p.slug)) {
+    let preset = {};
+    try { preset = JSON.parse(fs.readFileSync(path.join(__dirname, 'noi-dung-them', 'duong-dan.json'), 'utf8')); } catch {}
+    for (const p of ps) if (!p.slug) p.slug = uniqueSlug(ps, preset[p.id] || autoSlug(p.name), p.id);
+    saveProducts(ps);
+    console.log('[đường dẫn] Đã tạo đường dẫn đẹp cho sản phẩm.');
   }
 }
 

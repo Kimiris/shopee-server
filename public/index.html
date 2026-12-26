@@ -43,7 +43,7 @@
       <div class="container">
         <div class="section-head">
           <div><h2 id="new-title"></h2><p id="new-sub"></p></div>
-          <a class="link-more" href="/san-pham.html?sort=new">Xem tất cả →</a>
+          <a class="link-more" href="/san-pham?sort=new">Xem tất cả →</a>
         </div>
         <div class="grid" id="new-grid"></div>
       </div>
@@ -54,7 +54,7 @@
       <div class="container">
         <div class="section-head">
           <div><h2 id="best-title"></h2><p id="best-sub"></p></div>
-          <a class="link-more" href="/san-pham.html">Xem tất cả →</a>
+          <a class="link-more" href="/san-pham">Xem tất cả →</a>
         </div>
         <div class="grid" id="best-grid"></div>
       </div>
@@ -76,7 +76,7 @@
       <div class="container">
         <div class="section-head">
           <div><h2 id="blog-home-title"></h2><p id="blog-home-sub"></p></div>
-          <a href="/blog.html" class="link-more">Xem tất cả →</a>
+          <a href="/kien-thuc" class="link-more">Xem tất cả →</a>
         </div>
         <div class="post-grid" id="blog-grid"></div>
       </div>
@@ -125,7 +125,7 @@
       text('lines-title', H.linesTitle); text('lines-sub', H.linesSub);
       $('lines-section').hidden = !ACTIVITIES.length;
       $('line-grid').replaceChildren(...ACTIVITIES.map((a, i) => {
-        const card = el('a', { class: 'line-card' + (a.image ? ' has-img' : ''), href: `/san-pham.html?act=${a.id}`,
+        const card = el('a', { class: 'line-card' + (a.image ? ' has-img' : ''), href: lineUrl(a),
           style: a.image ? `background-image:linear-gradient(180deg,rgba(10,11,13,0) 30%,rgba(10,11,13,.85) 100%),url("${a.image}")` : '' },
           a.image ? '' : el('span', { class: 'line-emoji', 'aria-hidden': 'true' }, a.emoji || '🏷️'),
           el('div', { class: 'line-info' },
@@ -140,7 +140,7 @@
       // Danh mục
       text('cats-title', H.catsTitle); text('cats-sub', H.catsSub);
       $('cat-grid').replaceChildren(...CATEGORIES.map((c) =>
-        el('a', { class: 'cat-tile', href: `/san-pham.html?cat=${c.id}` },
+        el('a', { class: 'cat-tile', href: catUrl(c) },
           c.image ? el('img', { class: 'cat-img', src: imgSrc(c.image, 200), alt: c.name, loading: 'lazy' }) : el('div', { class: 'emoji' }, c.emoji || '📦'),
           el('b', {}, c.name), c.desc ? el('small', {}, c.desc) : '')));
 

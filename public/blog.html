@@ -39,14 +39,14 @@
 
       const topics = [...new Set(posts.map((p) => p.topic).filter(Boolean))];
       document.getElementById('topics').replaceChildren(...(topics.length > 1 ? [
-        el('a', { href: '/blog.html', class: 'chip' + (!topic ? ' active' : '') }, 'Tất cả'),
-        ...topics.map((t) => el('a', { href: `/blog.html?chu-de=${encodeURIComponent(t)}`, class: 'chip' + (t === topic ? ' active' : '') }, t)),
+        el('a', { href: urls.blog(), class: 'chip' + (!topic ? ' active' : '') }, 'Tất cả'),
+        ...topics.map((t) => el('a', { href: urls.blog(t), class: 'chip' + (t === topic ? ' active' : '') }, t)),
       ] : []));
 
       const list = topic ? posts.filter((p) => p.topic === topic) : posts;
       box.replaceChildren(...(list.length ? list.map(postCard)
         : [el('div', { class: 'empty' }, el('div', { style: 'font-size:48px' }, '📝'), el('p', {}, 'Chưa có bài viết nào.'),
-            el('a', { href: '/san-pham.html', class: 'btn btn-primary' }, 'Xem sản phẩm'))]));
+            el('a', { href: '/san-pham', class: 'btn btn-primary' }, 'Xem sản phẩm'))]));
     });
   </script>
 </body>

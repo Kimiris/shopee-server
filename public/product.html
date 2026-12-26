@@ -39,7 +39,7 @@
       const p = findProduct(param('id'));
       const box = document.getElementById('pdp');
       if (!p) {
-        box.replaceChildren(el('div', { class: 'empty' }, 'Không tìm thấy sản phẩm. ', el('a', { href: '/san-pham.html', class: 'link-more' }, 'Xem sản phẩm khác')));
+        box.replaceChildren(el('div', { class: 'empty' }, 'Không tìm thấy sản phẩm. ', el('a', { href: '/san-pham', class: 'link-more' }, 'Xem sản phẩm khác')));
         return;
       }
       document.title = p.name;
@@ -47,7 +47,7 @@
       const cat = CATEGORIES.find((c) => c.id === p.category);
       document.getElementById('crumb').replaceChildren(
         el('a', { href: '/' }, 'Trang chủ'), ' / ',
-        cat ? el('a', { href: `/san-pham.html?cat=${cat.id}` }, cat.name) : 'Sản phẩm', ' / ', p.name
+        cat ? el('a', { href: catUrl(cat) }, cat.name) : 'Sản phẩm', ' / ', p.name
       );
 
       // Phân loại: màu sắc + size. Chỉ có 1 lựa chọn thì chọn sẵn.

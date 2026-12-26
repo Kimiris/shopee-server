@@ -313,7 +313,17 @@ let demoHistory = true;
 try { history.replaceState({ url: demoUrl }, ''); } catch { demoHistory = false; }
 
 function demoRoute() {
-  const [path, search = ''] = demoUrl.split('?');
+  let [path, search = ''] = demoUrl.split('?');
+  // Đường dẫn đẹp (/san-pham/…, /mu, /kien-thuc/…) → trang tương ứng trong bản xem thử
+  if (!DEMO_VIEWS[path]) {
+    let r = resolveRoute(path, urlData());
+    if (r && r.redirect) { [path, search = search] = r.redirect.split('?'); r = resolveRoute(path, urlData()); }
+    if (r && r.file) {
+      const p = new URLSearchParams(search);
+      for (const [k, v] of Object.entries(r.params || {})) p.set(k, v);
+      return { path: '/' + r.file, search: p.toString() ? '?' + p : '' };
+    }
+  }
   return { path: path === '/' ? '/index.html' : path, search: search ? '?' + search : '' };
 }
 currentPath = () => demoRoute().path;
@@ -322,6 +332,10 @@ navigate = (url) => {
   demoUrl = url;
   if (demoHistory) { try { history.pushState({ url }, ''); } catch { demoHistory = false; } }
   demoRender();
+};
+replaceUrl = (url) => {
+  demoUrl = url;
+  if (demoHistory) { try { history.replaceState({ url: demoUrl }, ''); } catch {} }
 };
 replaceQuery = (qs) => {
   demoUrl = demoRoute().path + '?' + qs;
