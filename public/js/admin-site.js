@@ -123,6 +123,7 @@ async function renderSiteSettings(main, deps) {
   const S = siteDraft;
   S.hero.buttons = S.hero.buttons || [];
   while (S.hero.buttons.length < 3) S.hero.buttons.push({ label: '', link: '/san-pham.html' });
+  if (!S.hero.scene) S.hero.scene = JSON.parse(JSON.stringify(HERO_SCENE_DEFAULT));
   let saving = false;
 
   const countCat = (id) => products.filter((p) => p.category === id).length;
@@ -325,6 +326,17 @@ async function renderSiteSettings(main, deps) {
           el('b', {}, ['Nút chính (màu cam)', 'Nút thứ hai (viền trắng)', 'Nút thứ ba (viền trắng)'][i]),
           F('Chữ trên nút', txt(b, 'label', { maxlength: 30, placeholder: 'Để trống để ẩn nút' })),
           F('Bấm vào thì đến', linkPicker(b, 'link'))))),
+      el('h3', {}, '⛰️ Ảnh bìa động: tên cung và độ cao'),
+      el('p', { class: 'muted' }, 'Chỉ hiện khi chưa có ảnh nền banner. Người leo núi đi lần lượt qua 5 đỉnh, nên xếp từ thấp lên cao. Đỉnh thứ 5 cao nhất, có cắm cờ Việt Nam. Để trống tên thì đỉnh đó không có nhãn.'),
+      el('div', { class: 'two' }, ...S.hero.scene.peaks.map((p, i) =>
+        el('div', { class: 'sub-card' },
+          el('b', {}, i === 4 ? 'Đỉnh 5 (cao nhất, cắm cờ)' : `Đỉnh ${i + 1}`),
+          el('div', { class: 'two' },
+            F('Tên cung', txt(p, 'name', { maxlength: 30 })),
+            F('Độ cao', txt(p, 'height', { maxlength: 24, placeholder: 'VD: 2.913m' })))))),
+      el('div', { class: 'two' }, ...S.hero.scene.races.map((r, i) =>
+        el('div', { class: 'sub-card' }, el('b', {}, `Thẻ giải chạy ${i + 1} (dưới chân núi)`),
+          F('Chữ trên thẻ', txt(r, 'name', { maxlength: 30, placeholder: 'VD: VMM · Sa Pa' }))))),
     ],
     home: () => [
       el('h2', {}, 'Chữ trên trang chủ'),
