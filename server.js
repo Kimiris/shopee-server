@@ -782,8 +782,18 @@ app.use((req, res) => {
         const key = `${it.id}:${(it.description || '').length}:${(it.faq || []).length}`;
         const p = ps.find((x) => x.id === it.id);
         if (!p || done.includes(key)) continue;
-        if (!String(p.description || '').trim() && it.description) p.description = String(it.description).slice(0, 3000);
-        if (!(p.faq || []).length && (it.faq || []).length) p.faq = it.faq.slice(0, 10);
+        if (it.thayThe) {
+          // Viết lại: sao lưu bản cũ trước khi thay
+          const bakFile = path.join(DATA_DIR, 'noi-dung-sao-luu.json');
+          const bak = readJson(bakFile, []);
+          bak.push({ id: p.id, at: new Date().toISOString(), description: p.description || '', faq: p.faq || [] });
+          writeJson(bakFile, bak);
+          if (it.description) p.description = String(it.description).slice(0, 3000);
+          if ((it.faq || []).length) p.faq = it.faq.slice(0, 10);
+        } else {
+          if (!String(p.description || '').trim() && it.description) p.description = String(it.description).slice(0, 3000);
+          if (!(p.faq || []).length && (it.faq || []).length) p.faq = it.faq.slice(0, 10);
+        }
         done.push(key);
         changed = true;
       }
