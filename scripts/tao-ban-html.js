@@ -57,6 +57,7 @@ ${read('public/js/admin-site.js')}
 ${read('public/js/admin-blog.js')}
 ${read('public/js/admin-reviews.js')}
 ${read('public/js/admin-video.js')}
+${read('public/js/admin-doanh-thu.js')}
 </script>
 <script>
 const DEMO_PRODUCTS = ${safe(products)};

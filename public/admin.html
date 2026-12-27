@@ -6,12 +6,18 @@
   <meta name="robots" content="noindex">
   <title>Quản lý cửa hàng</title>
   <link rel="stylesheet" href="/css/style.css">
+  <!-- Thêm vào màn hình chính điện thoại: mở như ứng dụng, vào thẳng phần Doanh thu -->
+  <link rel="manifest" href="/quan-ly.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="NomadX">
+  <meta name="theme-color" content="#ffffff">
 </head>
 <body style="background:var(--sand)">
   <header class="header">
     <div class="container header-inner">
       <a href="/" class="logo"><span class="logo-mark">▲</span> <span class="admin-logo-text">Quản lý</span></a>
       <nav class="admin-tabs" id="tabs" hidden>
+        <button class="admin-tab" data-tab="revenue">📊 Doanh thu</button>
         <button class="admin-tab" data-tab="orders">📦 Đơn hàng</button>
         <button class="admin-tab" data-tab="products">🏷️ Sản phẩm</button>
         <button class="admin-tab" data-tab="reviews">⭐ Đánh giá &amp; Email</button>
@@ -32,18 +38,20 @@
   <script src="/js/admin-blog.js"></script>
   <script src="/js/admin-reviews.js"></script>
   <script src="/js/admin-video.js"></script>
+  <script src="/js/admin-doanh-thu.js"></script>
   <script>
-    // Mật khẩu chỉ lưu tạm trong tab này, đóng tab là phải nhập lại
+    // Mật khẩu chỉ lưu tạm trong tab này, đóng tab là phải nhập lại.
+    // Chọn "Ghi nhớ" thì máy giữ một mã đăng nhập có hạn 30 ngày (không phải mật khẩu).
     const KEY = 'admin-pass';
     const session = {
-      get: () => { try { return sessionStorage.getItem(KEY) || ''; } catch { return window.__pass || ''; } },
+      get: () => { try { return sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || ''; } catch { return window.__pass || ''; } },
       set: (v) => { window.__pass = v; try { sessionStorage.setItem(KEY, v); } catch {} },
-      clear: () => { window.__pass = ''; try { sessionStorage.removeItem(KEY); } catch {} },
+      clear: () => { window.__pass = ''; try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch {} },
     };
     const main = document.getElementById('main');
     const logoutBtn = document.getElementById('logout');
     const tabsNav = document.getElementById('tabs');
-    let tab = 'orders';
+    let tab = location.hash === '#doanh-thu' ? 'revenue' : 'orders';
     let filter = 'all';
     let refreshTimer;
 
@@ -57,11 +65,20 @@
       main.replaceChildren(
         el('form', {
           class: 'panel', style: 'max-width:400px;margin:40px auto',
-          onsubmit: (e) => { e.preventDefault(); session.set(e.target.pass.value); load(); },
+          onsubmit: (e) => { e.preventDefault(); session.set(e.target.pass.value);
+            const keep = e.target.keep?.checked;
+            load().then(async () => {
+              if (!keep || !session.get()) return;
+              try {
+                const { token } = await adminApi('/api/admin/login', { method: 'POST', body: '{}' });
+                localStorage.setItem(KEY, token); sessionStorage.removeItem(KEY); window.__pass = '';
+              } catch { /* không ghi nhớ được thì lần sau nhập lại */ }
+            }); },
         },
           el('h2', {}, 'Đăng nhập quản lý'),
           msg ? el('div', { class: 'error' }, msg) : '',
           el('div', { class: 'field' }, el('label', { for: 'pass' }, 'Mật khẩu'), el('input', { id: 'pass', name: 'pass', type: 'password', required: true, autofocus: true })),
+          window.DEMO_MODE ? '' : el('label', { class: 'check', style: 'margin-bottom:14px' }, el('input', { type: 'checkbox', name: 'keep' }), 'Ghi nhớ 30 ngày trên máy này'),
           el('button', { class: 'btn btn-primary btn-block' }, 'Vào trang quản lý')
         )
       );
@@ -115,7 +132,7 @@
         ),
         el('div', { class: 'admin-scroll panel', style: 'padding:0' },
           shown.length
-            ? el('table', { class: 'admin-table' },
+            ? el('table', { class: 'admin-table orders-table' },
                 el('thead', {}, el('tr', {}, ...['Mã đơn', 'Khách hàng', 'Sản phẩm', 'Tổng tiền', 'Thanh toán', 'Trạng thái'].map((h) => el('th', {}, h)))),
                 el('tbody', {}, ...shown.map((o) =>
                   el('tr', {},
@@ -655,7 +672,8 @@
       tab = name;
       tabsNav.querySelectorAll('.admin-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
       clearInterval(refreshTimer);
-      if (name === 'products') loadProducts();
+      if (name === 'revenue') renderRevenue(main, { adminApi, openOrders: (f) => { filter = f; showTab('orders'); } });
+      else if (name === 'products') loadProducts();
       else if (name === 'site') renderSiteSettings(main, { adminApi, uploadImage });
       else if (name === 'reviews') renderReviewsAdmin(main, { adminApi });
       else if (name === 'blog') { blogEditing = null; renderBlogAdmin(main, { adminApi, uploadImage }); }
@@ -681,6 +699,11 @@
           try { renderOrders(await adminApi('/api/admin/orders')); } catch {}
         }, 20000);
       } catch (e) {
+        // Mất mạng hay web đang khởi động lại: giữ đăng nhập, cho bấm thử lại
+        if (!/mật khẩu|ADMIN_PASSWORD/i.test(e.message)) {
+          main.replaceChildren(el('div', { class: 'empty' }, el('p', {}, e.message), el('button', { class: 'btn btn-primary', onclick: load }, 'Thử lại')));
+          return;
+        }
         session.clear();
         showLogin(e.message);
       }

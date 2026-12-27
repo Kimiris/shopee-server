@@ -141,6 +141,10 @@ Cài SePay:
 > npm run gia-lap-thanh-toan DHxxxxxxxx
 > ```
 
+## Xem doanh thu trên điện thoại
+
+Mở `/admin.html#doanh-thu`, đăng nhập, chọn "Ghi nhớ 30 ngày", rồi thêm vào màn hình chính. Đổi `ADMIN_PASSWORD` thì mọi máy phải đăng nhập lại.
+
 ## Đưa web lên mạng (Railway)
 
 1. Đăng ký railway.com bằng tài khoản GitHub.

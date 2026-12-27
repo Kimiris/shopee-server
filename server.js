@@ -494,11 +494,25 @@ app.post('/api/webhooks/sepay', (req, res) => {
 function requireAdmin(req, res, next) {
   const pass = process.env.ADMIN_PASSWORD;
   if (!pass) return res.status(503).json({ error: 'Chưa đặt ADMIN_PASSWORD trong file .env' });
-  if (!safeEqual(req.get('x-admin-password') || '', pass)) {
-    return res.status(401).json({ error: 'Sai mật khẩu' });
+  const given = req.get('x-admin-password') || '';
+  if (!safeEqual(given, pass) && !loginTokenOk(given, pass)) {
+    return res.status(401).json({ error: given.startsWith('phien.') ? 'Hết hạn đăng nhập, bạn nhập lại mật khẩu nhé.' : 'Sai mật khẩu' });
   }
   next();
 }
+
+// "Ghi nhớ trên máy này": máy khách giữ một vé vào cửa có hạn 30 ngày thay vì giữ mật khẩu.
+// Đổi ADMIN_PASSWORD thì mọi vé cũ mất hiệu lực.
+const signLogin = (exp, pass) => crypto.createHmac('sha256', `nomadx:${pass}`).update(String(exp)).digest('hex');
+function loginTokenOk(token, pass) {
+  const m = String(token).match(/^phien\.(\d{13})\.([a-f0-9]{64})$/);
+  return Boolean(m) && Number(m[1]) > Date.now() && safeEqual(m[2], signLogin(m[1], pass));
+}
+app.post('/api/admin/login', requireAdmin, (req, res) => {
+  if (!safeEqual(req.get('x-admin-password') || '', process.env.ADMIN_PASSWORD)) return res.status(401).json({ error: 'Nhập mật khẩu để ghi nhớ.' });
+  const exp = Date.now() + 30 * 864e5;
+  res.json({ token: `phien.${exp}.${signLogin(exp, process.env.ADMIN_PASSWORD)}` });
+});
 
 // Xem tất cả đơn (mới nhất trước)
 // ---- Báo đơn qua Telegram ----
