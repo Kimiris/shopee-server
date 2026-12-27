@@ -39,15 +39,15 @@
       const p = findProduct(param('id'));
       const box = document.getElementById('pdp');
       if (!p) {
-        box.replaceChildren(el('div', { class: 'empty' }, 'Không tìm thấy sản phẩm. ', el('a', { href: '/san-pham.html', class: 'link-more' }, 'Xem sản phẩm khác')));
+        box.replaceChildren(el('div', { class: 'empty' }, 'Không tìm thấy sản phẩm. ', el('a', { href: '/san-pham', class: 'link-more' }, 'Xem sản phẩm khác')));
         return;
       }
-      document.title = p.name;
+      if (!document.title) document.title = p.seoTitle || p.name; // máy chủ đã đặt tiêu đề Google
       track('view', { items: [trackItem(p)] });
       const cat = CATEGORIES.find((c) => c.id === p.category);
       document.getElementById('crumb').replaceChildren(
         el('a', { href: '/' }, 'Trang chủ'), ' / ',
-        cat ? el('a', { href: `/san-pham.html?cat=${cat.id}` }, cat.name) : 'Sản phẩm', ' / ', p.name
+        cat ? el('a', { href: catUrl(cat) }, cat.name) : 'Sản phẩm', ' / ', p.name
       );
 
       // Phân loại: màu sắc + size. Chỉ có 1 lựa chọn thì chọn sẵn.
@@ -143,7 +143,9 @@
           )
         ),
         // Mô tả: khối riêng rộng hết trang, chữ ở giữa (không dồn vào cột phải)
-        p.description ? el('div', { class: 'pdp-desc' }, el('div', { class: 'desc' }, el('h2', {}, 'Mô tả sản phẩm'), renderRich(p.description))) : ''
+        p.description ? el('div', { class: 'pdp-desc' }, el('div', { class: 'desc' }, el('h2', {}, 'Mô tả sản phẩm'), renderRich(p.description))) : '',
+        (p.faq || []).length ? el('div', { class: 'pdp-desc pdp-faq' }, el('div', { class: 'desc' }, el('h2', {}, 'Câu hỏi thường gặp'),
+          ...p.faq.map((x, i) => el('details', { class: 'faq-item', open: i === 0 }, el('summary', {}, x.q), el('p', {}, x.a))))) : ''
       );
       if (color && colors[0].image) gallery.showImage(colors[0].image);
       draw();
@@ -159,18 +161,22 @@
         const phone = el('input', { maxlength: 15, inputmode: 'tel', placeholder: 'Số điện thoại (không hiện công khai)' });
         const text = el('textarea', { required: true, rows: 3, maxlength: 1000, placeholder: 'Bạn thấy sản phẩm thế nào? Size, chất liệu, dùng ở cung đường nào… *' });
         const trap = el('input', { name: 'website', tabindex: '-1', autocomplete: 'off', class: 'hp-field', 'aria-hidden': 'true' });
+        const photos = photoPicker({ upload: async (dataUrl) => (await api('/api/reviews/upload', { method: 'POST', body: JSON.stringify({ dataUrl }) })).url });
         const btn = el('button', { class: 'btn btn-primary' }, 'Gửi đánh giá');
         const form = el('form', { class: 'review-form', onsubmit: async (e) => {
           e.preventDefault();
+          if (photos.busy()) return toast('Ảnh đang tải lên, chờ vài giây nhé.');
           btn.disabled = true;
           try {
-            await api('/api/reviews', { method: 'POST', body: JSON.stringify({ productId: p.id, rating, name: name.value, phone: phone.value, text: text.value, website: trap.value }) });
+            await api('/api/reviews', { method: 'POST', body: JSON.stringify({ productId: p.id, rating, name: name.value, phone: phone.value, text: text.value, images: photos.urls(), website: trap.value }) });
             form.replaceChildren(el('p', { class: 'review-thanks' }, '🙏 Cảm ơn bạn! Đánh giá sẽ hiện sau khi shop xem qua.'));
           } catch (err) { toast(err.message); btn.disabled = false; }
         } },
           el('b', {}, 'Viết đánh giá của bạn'),
           el('div', { class: 'star-pick' }, ...starBtns),
-          el('div', { class: 'two' }, name, phone), text, trap, btn);
+          el('div', { class: 'two' }, name, phone), text,
+          el('div', {}, el('small', { class: 'muted' }, 'Thêm ảnh thực tế (tối đa 5 ảnh) giúp người sau chọn dễ hơn:'), photos.node),
+          trap, btn);
         return form;
       }
       api(`/api/reviews?product=${encodeURIComponent(p.id)}`).then(({ count, avg, reviews }) => {
@@ -180,6 +186,7 @@
           ratingLine.hidden = false;
           ratingLine.replaceChildren(stars(avg), ` ${avg.toLocaleString('vi-VN')} · ${count} đánh giá`);
         }
+        const allPhotos = reviews.flatMap((r) => r.images || []);
         let open = false;
         const formBox = el('div');
         const toggle = el('button', { class: 'btn btn-outline btn-sm', onclick: () => {
@@ -190,11 +197,12 @@
             count ? el('div', { class: 'review-score' }, el('b', {}, avg.toLocaleString('vi-VN')), stars(avg), el('small', {}, `${count} đánh giá`))
               : el('p', { class: 'muted' }, 'Chưa có đánh giá nào. Bạn đã dùng sản phẩm này? Chia sẻ để người sau chọn dễ hơn nhé!'),
             toggle),
+          allPhotos.length ? el('div', { class: 'review-all-photos' }, el('b', {}, `📷 Ảnh từ khách hàng (${allPhotos.length})`), reviewPhotos(allPhotos.slice(0, 12))) : '',
           formBox,
           el('div', { class: 'review-list' }, ...reviews.map((r) => el('div', { class: 'review' },
             el('div', { class: 'review-head' }, el('b', {}, r.name), stars(r.rating),
               el('small', {}, new Date(r.createdAt).toLocaleDateString('vi-VN'))),
-            r.text ? el('p', {}, r.text) : ''))));
+            r.text ? el('p', {}, r.text) : '', reviewPhotos(r.images)))));
       }).catch(() => {});
 
       // Sản phẩm liên quan: cùng hoạt động, khác sản phẩm này

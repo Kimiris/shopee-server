@@ -31,6 +31,7 @@
   <script src="/js/admin-site.js"></script>
   <script src="/js/admin-blog.js"></script>
   <script src="/js/admin-reviews.js"></script>
+  <script src="/js/admin-video.js"></script>
   <script>
     // Mật khẩu chỉ lưu tạm trong tab này, đóng tab là phải nhập lại
     const KEY = 'admin-pass';
@@ -232,7 +233,7 @@
                       (p.sizes || []).join(', ') || (p.colors?.length ? '' : el('span', { style: 'color:var(--muted)' }, '—'))),
                     el('td', {}, stockInput(p)),
                     el('td', {}, el('div', { class: 'row-actions' },
-                      el('a', { class: 'btn btn-outline btn-sm', href: `/product.html?id=${p.id}`, target: '_blank' }, 'Xem'),
+                      el('a', { class: 'btn btn-outline btn-sm', href: productUrl(p), target: '_blank' }, 'Xem'),
                       el('button', { class: 'btn btn-dark btn-sm', onclick: () => openEditor(p) }, 'Sửa'),
                       deleteButton(p)))
                   )))
@@ -298,6 +299,8 @@
         : { name: '', category: CATEGORIES[0].id, activities: [], price: '', oldPrice: '', stock: 10, sizes: [], isNew: true, bestseller: false, emoji: '📦', color: '#f2f2f0', description: '', images: [] };
       const MAX_IMAGES = 10;
       d.colors = (p?.colors || []).map((c) => ({ ...c }));
+      // Câu hỏi thường gặp: soạn dạng chữ "H: … / Đ: …", lưu thành danh sách
+      d.faqText = (p?.faq || []).map((x) => `H: ${x.q}\nĐ: ${x.a}`).join('\n\n');
       d.variantStock = Boolean(p?.stockBy);
       d.stockBy = { ...(p?.stockBy || {}) };
       d.sizesText = (d.sizes || []).join(', ');
@@ -308,6 +311,7 @@
       const fileInput = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
       const drop = el('div', { class: 'img-drop', tabindex: 0, role: 'button', 'aria-label': 'Chọn ảnh sản phẩm' });
       const thumbs = el('div', { class: 'ithumbs' });
+      const videoField = productVideoField(d, { adminApi, getPassword: () => session.get() });
       let uploading = 0;      // ảnh sản phẩm đang tải lên
       let colorUploading = 0; // ảnh màu đang tải lên
 
@@ -360,11 +364,32 @@
       drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('drag'); handleFiles(e.dataTransfer.files); });
       fileInput.addEventListener('change', () => { const f = [...fileInput.files]; fileInput.value = ''; handleFiles(f); });
 
+      // "H: câu hỏi / Đ: trả lời" → [{ q, a }]; trả lời có thể nhiều dòng
+      const parseFaq = (text) => {
+        const out = [];
+        for (const line of String(text || '').split('\n')) {
+          const t = line.trim();
+          const m = t.match(/^(H|Hỏi|Q)\s*[:.]\s*(.*)$/i);
+          const n = t.match(/^(Đ|Đáp|Trả lời|A)\s*[:.]\s*(.*)$/i);
+          if (m) out.push({ q: m[2], a: '' });
+          else if (n && out.length) out[out.length - 1].a += (out[out.length - 1].a ? '\n' : '') + n[2];
+          else if (t && out.length) { const last = out[out.length - 1]; if (last.a) last.a += '\n' + t; else last.q += ' ' + t; }
+        }
+        return out.filter((x) => x.q.trim() && x.a.trim()).slice(0, 10);
+      };
       const field = (label, input, hint) =>
         el('div', { class: 'field' }, el('label', {}, label), input, hint ? el('small', {}, hint) : '');
       const input = (key, attrs = {}) =>
         el('input', { value: d[key] ?? '', ...attrs, oninput: (e) => { d[key] = e.target.value; } });
 
+      // Đường dẫn: sản phẩm mới tự tạo theo tên cho đến khi chủ shop tự sửa
+      let slugTouched = !isNew;
+      if (isNew) d.slug = '';
+      const slugInput = el('input', { value: d.slug || '', maxlength: 80, placeholder: 'tu-dong-theo-ten-san-pham',
+        oninput: (e) => { slugTouched = true; d.slug = e.target.value.trim() ? autoSlug(e.target.value) : ''; } });
+      slugInput.addEventListener('blur', () => { slugInput.value = d.slug || ''; });
+      const nameInput = input('name', { required: true, maxlength: 120, placeholder: 'Ví dụ: Giày chạy trail Grip X2' });
+      nameInput.addEventListener('input', () => { if (!slugTouched) { d.slug = autoSlug(d.name); slugInput.value = d.slug; } });
       const emojiInput = input('emoji', { maxlength: 8, oninput: (e) => { d.emoji = e.target.value; drawImage(); } });
       const colorInput = el('input', { type: 'color', value: d.color, style: 'width:100%;height:46px;border-radius:10px;border:1.5px solid var(--line);padding:4px',
         oninput: (e) => { d.color = e.target.value; drawImage(); } });
@@ -522,6 +547,7 @@
           e.preventDefault();
           errBox.hidden = true;
           if (uploading || colorUploading) { errBox.textContent = 'Đợi ảnh tải lên xong đã nhé.'; errBox.hidden = false; return; }
+          if (videoField.busy()) { errBox.textContent = 'Đợi video tải và nén xong đã nhé.'; errBox.hidden = false; return; }
           const body = {
             ...d,
             price: Number(d.price),
@@ -532,6 +558,8 @@
             variantStock: d.variantStock,
             stockBy: d.variantStock ? d.stockBy : undefined,
           };
+          body.faq = parseFaq(d.faqText);
+          delete body.faqText;
           delete body.sizesText;
           delete body.image;
           delete body.id;
@@ -558,6 +586,7 @@
           el('div', {},
             drop, fileInput,
             thumbs,
+            videoField.node,
             el('p', { style: 'font-size:12px;color:var(--muted)' }, `Tối đa ${MAX_IMAGES} ảnh, ảnh vuông đẹp nhất. Ảnh đầu tiên là ảnh chính, hiện ở danh sách sản phẩm.`),
             el('div', { class: 'two' },
               field('Biểu tượng', emojiInput, 'Dùng khi chưa có ảnh'),
@@ -565,7 +594,11 @@
           ),
           el('div', {},
             errBox,
-            field('Tên sản phẩm *', input('name', { required: true, maxlength: 120, placeholder: 'Ví dụ: Giày chạy trail Grip X2' })),
+            field('Tên sản phẩm *', nameInput),
+            field('Đường dẫn trang (tốt cho Google)', el('div', { class: 'slug-row' }, el('span', { class: 'slug-pre' }, '/san-pham/'), slugInput),
+              el('small', { class: 'muted' }, 'Ngắn gọn, có từ khóa chính, không dấu. Ví dụ: tat-xo-ngon-chay-trail. Đổi đường dẫn thì link cũ vẫn tự chuyển sang link mới.')),
+            field('Tiêu đề Google (không bắt buộc)', input('seoTitle', { maxlength: 70, placeholder: 'Để trống: dùng tên sản phẩm. Ví dụ: Tất xỏ ngón chạy trail nam nữ | NomadX' }),
+              el('small', { class: 'muted' }, 'Dòng chữ xanh hiện trên kết quả Google. Nên 50–65 ký tự, từ khóa chính đặt đầu.')),
             el('div', { class: 'two' },
               field('Danh mục *', el('select', { onchange: (e) => { d.category = e.target.value; } },
                 ...CATEGORIES.map((c) => el('option', { value: c.id, selected: c.id === d.category }, c.name)))),
@@ -582,7 +615,9 @@
             field('Nhãn', el('div', { class: 'checks' },
               el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: d.isNew, onchange: (e) => { d.isNew = e.target.checked; } }), 'Hàng mới'),
               el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: d.bestseller, onchange: (e) => { d.bestseller = e.target.checked; } }), 'Bán chạy'))),
-            field('Mô tả', el('textarea', { rows: 5, maxlength: 3000, placeholder: 'Chất liệu, tính năng, phù hợp cung đường nào…', oninput: (e) => { d.description = e.target.value; } }, d.description))
+            field('Mô tả', el('textarea', { rows: 5, maxlength: 3000, placeholder: 'Chất liệu, tính năng, phù hợp cung đường nào…', oninput: (e) => { d.description = e.target.value; } }, d.description)),
+            field('Câu hỏi thường gặp (FAQ)', el('textarea', { rows: 6, placeholder: 'H: Mũ có giặt máy được không?\nĐ: Được, nên cho vào túi giặt…\n\nH: Câu hỏi thứ hai?\nĐ: Trả lời…', oninput: (e) => { d.faqText = e.target.value; } }, d.faqText),
+              'Mỗi câu: dòng "H:" là câu hỏi, dòng "Đ:" là trả lời. Tối đa 10 câu. Hiện dưới mô tả và giúp Google, ChatGPT trích dẫn shop.')
           )
         ),
         el('div', { class: 'modal-foot' },

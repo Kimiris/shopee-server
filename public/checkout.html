@@ -19,6 +19,8 @@
             <div class="field"><label for="phone">Số điện thoại *</label><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></div>
           </div>
           <div class="field"><label for="address">Địa chỉ nhận hàng *</label><input id="address" name="address" autocomplete="street-address" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" required></div>
+          <div class="field"><label for="email">Email <small style="font-weight:400;color:var(--muted)">(không bắt buộc – nhận xác nhận đơn hàng)</small></label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="ban@gmail.com"></div>
+          <label class="check-row" style="display:flex;gap:8px;align-items:flex-start;margin:-4px 0 14px;font-size:14px;color:var(--muted);cursor:pointer"><input type="checkbox" name="subscribe" style="margin-top:3px"> Nhận email hàng mới và ưu đãi (hủy bất cứ lúc nào)</label>
           <div class="field"><label for="note">Ghi chú</label><textarea id="note" name="note" rows="2" placeholder="Ví dụ: giao giờ hành chính, gọi trước khi giao…"></textarea></div>
         </div>
 
@@ -54,7 +56,20 @@
   <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
   <script>
-    startPage().then(() => {
+    // Mở lại giỏ hàng từ link trong email nhắc (checkout.html?gio=...)
+    const GIO_KEY = 'gio-nhac';
+    const restore = new URLSearchParams(location.search).get('gio');
+    const restoring = restore && /^[a-f0-9]{24}$/.test(restore)
+      ? fetch(`/api/gio-hang-nhac/${restore}`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (!d) return;
+        if (!Cart.get().length && d.items.length) localStorage.setItem(CART_KEY, JSON.stringify(d.items));
+        localStorage.setItem(GIO_KEY, restore);
+        sessionStorage.setItem('gio-email', d.email || '');
+        sessionStorage.setItem('gio-name', d.name || '');
+        history.replaceState(null, '', location.pathname);
+      }).catch(() => {})
+      : Promise.resolve();
+    restoring.then(() => startPage()).then(() => {
       const form = document.getElementById('form');
       const errorBox = document.getElementById('error');
 
@@ -71,7 +86,7 @@
         if (!lines.length) {
           document.querySelector('main').replaceChildren(
             el('div', { class: 'empty' }, el('div', { style: 'font-size:56px' }, '🛒'), el('p', {}, 'Giỏ hàng đang trống.'),
-              el('a', { href: '/san-pham.html', class: 'btn btn-primary' }, 'Tiếp tục mua sắm'))
+              el('a', { href: '/san-pham', class: 'btn btn-primary' }, 'Tiếp tục mua sắm'))
           );
           return;
         }
@@ -94,11 +109,29 @@
         document.getElementById('total').textContent = formatVND(sub + ship);
       }
       drawSummary();
+      if (sessionStorage.getItem('gio-email')) form.elements.email.value = sessionStorage.getItem('gio-email');
+      if (sessionStorage.getItem('gio-name') && !form.elements.name.value) form.elements.name.value = sessionStorage.getItem('gio-name');
+      // Khách đã nhập email: lưu giỏ hàng để nhắc nếu khách chưa đặt xong (gửi lại khi sửa giỏ)
+      let syncTimer;
+      const validEmail = () => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(form.elements.email.value.trim());
+      function syncCart() {
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => {
+          if (!validEmail()) return;
+          fetch('/api/gio-hang-nhac', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ email: form.elements.email.value.trim(), name: form.elements.name.value.trim(), items: Cart.get(), token: localStorage.getItem(GIO_KEY) || '' }),
+          }).then((r) => r.json()).then((d) => { if (d.token) localStorage.setItem(GIO_KEY, d.token); }).catch(() => {});
+        }, 800);
+      }
+      form.elements.email.addEventListener('change', syncCart);
+      form.elements.email.addEventListener('blur', syncCart);
+      if (validEmail()) syncCart();
       const cartItems = () => Cart.lines().map((l) => trackItem(l.product, l.qty, variantLabel(l)));
       if (Cart.lines().length) track('checkout', { items: cartItems() });
       // Nếu khách sửa giỏ ở ngăn giỏ hàng trượt, cập nhật lại tóm tắt
       const origSave = Cart.save;
-      Cart.save = (items) => { origSave(items); drawSummary(); };
+      Cart.save = (items) => { origSave(items); drawSummary(); syncCart(); };
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -116,7 +149,10 @@
                 phone: form.elements.phone.value,
                 address: form.elements.address.value,
                 note: form.elements.note.value,
+                email: form.elements.email.value.trim(),
               },
+              subscribe: form.elements.subscribe.checked,
+              cartToken: localStorage.getItem(GIO_KEY) || '',
               items: Cart.get(),
               paymentMethod: form.elements.pay.value,
             }),
@@ -126,6 +162,9 @@
           localStorage.setItem('don-cua-toi', JSON.stringify([code, ...mine].slice(0, 20)));
           track('purchase', { items: bought, value: total, orderCode: code });
           Cart.clear();
+          clearTimeout(syncTimer);
+          localStorage.removeItem(GIO_KEY);
+          sessionStorage.removeItem('gio-email');
           // Đợi một chút để mã theo dõi kịp gửi sự kiện đặt hàng
           setTimeout(() => navigate(`/order.html?code=${code}`), window.fbq || window.gtag || window.ttq ? 400 : 0);
         } catch (err) {

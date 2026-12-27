@@ -26,8 +26,13 @@ function applySite(site) {
 // Chữ trong cài đặt có thể chứa {mien_phi_ship}, {phi_ship}, {hotline}
 const siteText = (t) => fillText(t, CONFIG);
 const findPage = (slug) => (SITE.pages || []).find((pg) => pg.slug === slug);
-const pageUrl = (slug) => `/trang.html?p=${slug}`;
-const postUrl = (slug) => `/bai-viet.html?p=${encodeURIComponent(slug)}`;
+// Đường dẫn đẹp (quy tắc chung trong site-rules.js)
+const urlData = () => ({ products: PRODUCTS, categories: CATEGORIES, lines: ACTIVITIES, pages: SITE.pages || [] });
+const pageUrl = (slug) => urls.page(slug);
+const postUrl = (slug) => urls.post(slug);
+const productUrl = (p) => urls.product(p);
+const catUrl = (c) => urls.category(c);
+const lineUrl = (l) => urls.line(l);
 // Blog hiện trên menu khi đã có bài đăng và chủ shop bật "Hiện trên menu"
 const blogOn = () => (CONFIG.posts || 0) > 0 && (SITE.blog || {}).showInMenu !== false;
 const blogTitle = () => (SITE.blog && SITE.blog.title) || 'Blog';
@@ -144,6 +149,8 @@ function el(tag, attrs = {}, ...children) {
     if (k === 'class') node.className = v;
     else if (k === 'style') node.style.cssText = v;
     else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    // Link kiểu cũ (/product.html?id=…) trong nội dung đã lưu → đổi sang đường dẫn đẹp
+    else if (k === 'href' && typeof v === 'string' && /^\/[a-z-]+\.html/.test(v) && typeof prettyHref === 'function') node.setAttribute(k, prettyHref(v, urlData()));
     else if (v !== false && v != null) node.setAttribute(k, v);
   }
   for (const c of children.flat()) {
@@ -174,8 +181,15 @@ function currentPath() { return location.pathname; }
 function currentSearch() { return location.search; }
 function navigate(url) { location.href = url; }
 function replaceQuery(qs) { history.replaceState(null, '', '?' + qs); }
+function replaceUrl(url) { history.replaceState(null, '', url); }
+// Trang đang mở (với đường dẫn đẹp, server báo qua window.ROUTE)
+const currentFile = () => (window.ROUTE && window.ROUTE.file) || currentPath().split('/').pop() || 'index.html';
 
-const param = (name) => new URLSearchParams(currentSearch()).get(name);
+const param = (name) => {
+  const r = window.ROUTE && window.ROUTE.params;
+  if (r && r[name] != null) return r[name];
+  return new URLSearchParams(currentSearch()).get(name);
+};
 const findProduct = (id) => PRODUCTS.find((p) => p.id === id);
 const discountPercent = (p) => (p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
 
@@ -212,21 +226,47 @@ function productGallery(p) {
   };
   if (mainImg) { mainImg.loading = 'eager'; setMain(p.image || imgs[0], 0); }
   frame.showImage = () => {};
-  if (imgs.length < 2) return frame;
+  // Các ô trong dãy: ảnh, và video (nếu có) đứng thứ 2
+  const slides = imgs.map((src) => ({ src }));
+  if (p.video) slides.splice(Math.min(1, slides.length), 0, { video: p.video });
+  if (slides.length < 2 && !p.video) return frame;
   let cur = 0;
+  let player = null; // khung video đang hiện
   const count = el('span', { class: 'gallery-count' });
-  const strip = el('div', { class: 'gallery-thumbs' }, ...imgs.map((src, i) =>
-    el('button', { type: 'button', 'aria-label': `Xem ảnh ${i + 1}`, onclick: () => show(i) },
-      el('img', { src: imgSrc(src, 200), alt: `${p.name} – ảnh ${i + 1}`, loading: 'lazy' }))));
+  const label = (s, i) => (s.video ? 'Xem video' : `Xem ảnh ${i + 1}`);
+  const strip = el('div', { class: 'gallery-thumbs' }, ...slides.map((s, i) => {
+    const src = s.video ? s.video.poster : s.src;
+    return el('button', { type: 'button', class: s.video ? 'is-video' : '', 'aria-label': label(s, i), onclick: () => show(i) },
+      el('img', { src: imgSrc(src, 200), alt: s.video ? `Video ${p.name}` : `${p.name} – ảnh ${i + 1}`, loading: 'lazy' }));
+  }));
+  // Video chỉ bắt đầu tải khi khách bấm ▶; chuyển sang ảnh khác thì dừng
+  function videoSlide(v) {
+    const box = el('div', { class: 'gallery-video' });
+    box.append(el('button', { type: 'button', class: 'video-play', 'aria-label': `Phát video ${p.name}`, onclick: () => {
+      const node = el('video', { src: v.src, poster: imgSrc(v.poster, 800), controls: true, playsinline: true });
+      box.replaceChildren(node);
+      node.play().catch(() => { /* trình duyệt chặn tự phát: khách bấm nút phát của video */ });
+    } }, el('img', { src: imgSrc(v.poster, 800), alt: `Video ${p.name}` }), el('span', { 'aria-hidden': 'true' })));
+    return box;
+  }
   function show(i) {
-    cur = (i + imgs.length) % imgs.length;
-    setMain(imgs[cur], cur);
-    count.textContent = `${cur + 1}/${imgs.length}`;
+    cur = (i + slides.length) % slides.length;
+    const s = slides[cur];
+    if (player) { player.querySelector('video')?.pause(); player.remove(); player = null; }
+    if (s.video) frame.append((player = videoSlide(s.video)));
+    else setMain(s.src, imgs.indexOf(s.src));
+    count.textContent = `${cur + 1}/${slides.length}`;
     [...strip.children].forEach((b, j) => b.classList.toggle('active', j === cur));
-    strip.children[cur].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // Chỉ cuộn hàng ảnh nhỏ, không kéo cả trang
+    const b = strip.children[cur];
+    strip.scrollLeft = Math.max(0, b.offsetLeft - strip.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2);
   }
   let startX = null;
-  frame.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+  frame.addEventListener('touchstart', (e) => {
+    // Đang kéo thanh thời gian của video thì không tính là vuốt sang ảnh khác
+    const onBar = e.target.tagName === 'VIDEO' && e.touches[0].clientY > e.target.getBoundingClientRect().bottom - 70;
+    startX = onBar ? null : e.touches[0].clientX;
+  }, { passive: true });
   frame.addEventListener('touchend', (e) => {
     if (startX == null) return;
     const dx = e.changedTouches[0].clientX - startX;
@@ -238,7 +278,7 @@ function productGallery(p) {
     el('button', { type: 'button', class: 'gallery-nav next', 'aria-label': 'Ảnh sau', onclick: () => show(cur + 1) }, '›'),
     count);
   const wrap = el('div', { class: 'pdp-media' }, frame, strip);
-  wrap.showImage = (src) => { const i = imgs.indexOf(src); if (i >= 0) show(i); };
+  wrap.showImage = (src) => { const i = slides.findIndex((s) => s.src === src); if (i >= 0) show(i); };
   show(0);
   return wrap;
 }
@@ -352,23 +392,23 @@ function renderHeader() {
   if (!mount) return;
   const current = param('cat');
   const currentAct = param('act');
-  const onList = currentPath().includes('san-pham');
+  const onList = currentFile() === 'san-pham.html';
 
   // Menu: Tất cả · các dòng sản phẩm · Danh mục ▾ (sổ xuống)
   const nav = el(
     'nav',
     { class: 'nav', id: 'nav' },
-    el('a', { href: '/san-pham.html', class: onList && !current && !currentAct ? 'active' : '' }, 'Tất cả'),
+    el('a', { href: '/san-pham', class: onList && !current && !currentAct ? 'active' : '' }, 'Tất cả'),
     ACTIVITIES.map((a) =>
-      el('a', { href: `/san-pham.html?act=${a.id}`, class: onList && currentAct === a.id ? 'active' : '' }, a.name)
+      el('a', { href: lineUrl(a), class: onList && currentAct === a.id ? 'active' : '' }, a.name)
     ),
     el('div', { class: 'nav-drop' + (onList && current ? ' active' : '') },
       el('button', { type: 'button', class: 'nav-drop-btn', 'aria-haspopup': 'true' }, 'Danh mục ▾'),
       el('div', { class: 'nav-drop-menu' },
         CATEGORIES.map((c) =>
-          el('a', { href: `/san-pham.html?cat=${c.id}`, class: current === c.id ? 'active' : '' },
+          el('a', { href: catUrl(c), class: current === c.id ? 'active' : '' },
             el('span', { class: 'nav-emoji', 'aria-hidden': 'true' }, c.emoji || ''), c.name)))),
-    blogOn() ? el('a', { href: '/blog.html', class: /blog|bai-viet/.test(currentPath()) ? 'active' : '' }, blogTitle()) : ''
+    blogOn() ? el('a', { href: urls.blog(), class: /blog|bai-viet/.test(currentFile()) ? 'active' : '' }, blogTitle()) : ''
   );
 
   const search = el(
@@ -379,7 +419,7 @@ function renderHeader() {
       onsubmit: (e) => {
         e.preventDefault();
         const q = e.target.q.value.trim();
-        navigate('/san-pham.html' + (q ? `?q=${encodeURIComponent(q)}` : ''));
+        navigate('/san-pham' + (q ? `?q=${encodeURIComponent(q)}` : ''));
       },
     },
     el('input', { name: 'q', placeholder: SITE.searchPlaceholder || 'Tìm sản phẩm…', value: param('q') || '' }),
@@ -461,7 +501,7 @@ function renderDrawer() {
         el(
           'div',
           { class: 'line-item' },
-          el('a', { href: `/product.html?id=${l.id}`, class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product, 200)),
+          el('a', { href: productUrl(l.product), class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product, 200)),
           el(
             'div',
             { class: 'line-info' },
@@ -533,14 +573,14 @@ function renderFooter() {
           'div',
           {},
           el('h4', {}, 'Danh mục'),
-          CATEGORIES.map((c) => el('a', { href: `/san-pham.html?cat=${c.id}` }, c.name))
+          CATEGORIES.map((c) => el('a', { href: catUrl(c) }, c.name))
         ),
         el(
           'div',
           {},
           el('h4', {}, 'Hỗ trợ'),
           el('a', { href: '/tra-cuu.html' }, 'Tra cứu đơn hàng'),
-          blogOn() ? el('a', { href: '/blog.html' }, blogTitle()) : '',
+          blogOn() ? el('a', { href: urls.blog() }, blogTitle()) : '',
           (SITE.pages || []).filter((pg) => pg.footer).map((pg) => el('a', { href: pageUrl(pg.slug) }, pg.title))
         ),
         el(
@@ -590,7 +630,7 @@ function renderFooter() {
 function productCard(p) {
   const off = discountPercent(p);
   const out = p.stock <= 0;
-  const url = `/product.html?id=${p.id}`;
+  const url = productUrl(p);
   return el(
     'article',
     { class: 'card' },
@@ -767,4 +807,84 @@ function lineBgSVG(kind) {
       <g fill="#ffc21a" opacity=".35"><ellipse cx="160" cy="232" rx="4" ry="7" transform="rotate(-15 160 232)"/><ellipse cx="178" cy="224" rx="4" ry="7" transform="rotate(-15 178 224)"/><ellipse cx="250" cy="228" rx="4" ry="7" transform="rotate(20 250 228)"/><ellipse cx="268" cy="236" rx="4" ry="7" transform="rotate(20 268 236)"/></g>`,
   }[kind] || '';
   return `<svg class="line-bg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art}</svg>`;
+}
+
+// ---------- Ảnh kèm đánh giá ----------
+// Thu nhỏ ảnh ngay trên máy khách trước khi tải lên (ảnh điện thoại 5–10MB → vài trăm KB)
+async function shrinkImage(file, max = 1600) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, bad) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => bad(new Error('Không đọc được ảnh này. Hãy chọn ảnh JPG hoặc PNG.'));
+      i.src = url;
+    });
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale);
+    c.height = Math.round(img.naturalHeight * scale);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// Ô chọn ảnh (tối đa `max` ảnh). upload(dataUrl) → trả về địa chỉ ảnh.
+function photoPicker({ upload, max = 5, value = [] }) {
+  const urls = [...value];
+  let busy = 0;
+  const input = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+  const grid = el('div', { class: 'photo-pick' });
+  const draw = () => {
+    grid.replaceChildren(
+      ...urls.map((u) => el('div', { class: 'photo-pick-item' },
+        el('img', { src: imgSrc(u, 200), alt: 'Ảnh đã chọn', loading: 'lazy' }),
+        el('button', { type: 'button', class: 'photo-pick-del', 'aria-label': 'Bỏ ảnh này', onclick: () => { urls.splice(urls.indexOf(u), 1); draw(); } }, '×'))),
+      ...Array.from({ length: busy }, () => el('div', { class: 'photo-pick-item loading' }, el('span', {}, 'Đang tải…'))),
+      urls.length + busy < max ? el('button', { type: 'button', class: 'photo-pick-add', onclick: () => input.click() },
+        el('b', {}, '📷'), el('span', {}, `Thêm ảnh (${urls.length}/${max})`)) : '');
+  };
+  input.addEventListener('change', async () => {
+    const files = [...input.files].filter((f) => f.type.startsWith('image/')).slice(0, max - urls.length - busy);
+    input.value = '';
+    busy += files.length; draw();
+    await Promise.all(files.map(async (f) => {
+      try { urls.push(await upload(await shrinkImage(f))); } catch (e) { toast(e.message); }
+      busy--; draw();
+    }));
+  });
+  draw();
+  return { node: el('div', {}, grid, input), urls: () => [...urls], busy: () => busy > 0 };
+}
+
+// Dãy ảnh nhỏ của một đánh giá; bấm vào để xem ảnh lớn
+function reviewPhotos(images) {
+  if (!images || !images.length) return '';
+  return el('div', { class: 'review-photos' }, ...images.map((u, i) =>
+    el('button', { type: 'button', class: 'review-photo', 'aria-label': `Xem ảnh ${i + 1}`, onclick: () => photoViewer(images, i) },
+      el('img', { src: imgSrc(u, 200), alt: `Ảnh khách chụp ${i + 1}`, loading: 'lazy' }))));
+}
+function photoViewer(images, start = 0) {
+  let i = start;
+  const img = el('img', { alt: 'Ảnh khách chụp' });
+  const count = el('span', { class: 'pv-count' });
+  const show = () => { img.src = imgSrc(images[i], 800); count.textContent = images.length > 1 ? `${i + 1}/${images.length}` : ''; };
+  const go = (d) => { i = (i + d + images.length) % images.length; show(); };
+  const close = () => { box.remove(); document.removeEventListener('keydown', key); };
+  const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); };
+  const many = images.length > 1;
+  const box = el('div', { class: 'photo-viewer', role: 'dialog', 'aria-label': 'Xem ảnh', onclick: (e) => { if (e.target === box) close(); } },
+    img, count,
+    el('button', { type: 'button', class: 'pv-close', 'aria-label': 'Đóng', onclick: close }, '×'),
+    many ? el('button', { type: 'button', class: 'pv-prev', 'aria-label': 'Ảnh trước', onclick: () => go(-1) }, '‹') : '',
+    many ? el('button', { type: 'button', class: 'pv-next', 'aria-label': 'Ảnh sau', onclick: () => go(1) }, '›') : '');
+  let x0 = null;
+  box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', (e) => { if (x0 != null && many) { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); } x0 = null; });
+  document.addEventListener('keydown', key);
+  show();
+  document.body.append(box);
 }

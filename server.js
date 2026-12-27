@@ -11,9 +11,12 @@ const { checkVariant, checkStock, applyStock, cleanVariants, colorImages } = req
 const seo = require('./seo');
 const createTelegram = require('./telegram');
 const images = require('./images');
+const videos = require('./video');
 const createReviews = require('./reviews');
+const createEmailer = require('./emailer');
 const {
   mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, cleanSite, cleanPost, postImages, postSummary, publishedPosts,
+  urls, autoSlug, resolveRoute, legacyUrl,
 } = require('./public/js/site-rules.js');
 const fs = require('fs');
 const path = require('path');
@@ -61,10 +64,11 @@ const QR_ENABLED = Boolean(SHOP.bankId && SHOP.accountNo);
 // Đọc dữ liệu JSON gửi lên (giới hạn 100KB). Riêng đường tải ảnh và lưu cài đặt web
 // (cần đăng nhập) cho phép lớn hơn, xử lý ở dưới.
 const UPLOAD_PATH = '/api/admin/upload';
+const REVIEW_UPLOAD_PATH = '/api/reviews/upload'; // khách tải ảnh kèm đánh giá
 const SITE_PATH = '/api/admin/site';
 const POSTS_PATH = '/api/admin/posts';
 app.use((req, res, next) =>
-  req.path === UPLOAD_PATH || req.path === SITE_PATH || req.path.startsWith(POSTS_PATH) ? next() : express.json()(req, res, next));
+  req.path === UPLOAD_PATH || req.path === REVIEW_UPLOAD_PATH || req.path === SITE_PATH || req.path.startsWith(POSTS_PATH) ? next() : express.json()(req, res, next));
 
 // SEO: các trang HTML được điền sẵn tiêu đề, mô tả, ảnh chia sẻ và mã theo dõi (xem seo.js)
 app.set('trust proxy', true); // Railway đứng trước web, để biết đúng tên miền + https
@@ -95,6 +99,39 @@ const seoCtx = () => {
   const products = getProducts();
   return { products, site: getSite(products), imagesOf, posts: publishedPosts(getPosts()), reviewSummary: (id) => reviews.summary(id) };
 };
+// Dữ liệu để đọc / tạo đường dẫn đẹp
+const urlData = (ctx) => ({ products: ctx.products, categories: ctx.site.categories, lines: ctx.site.lines, pages: ctx.site.pages });
+// Địa chỉ kiểu cũ (/product.html?id=…, /san-pham.html?cat=…) → chuyển hẳn (301) sang địa chỉ đẹp
+app.get(['/index.html', '/product.html', '/san-pham.html', '/blog.html', '/bai-viet.html', '/trang.html'], (req, res, next) => {
+  try {
+    const to = legacyUrl(req.path.slice(1), req.query, urlData(seoCtx()));
+    if (to) return res.redirect(301, to);
+  } catch (e) { console.error('Lỗi đổi địa chỉ', e.message); }
+  next();
+});
+// Nhớ địa chỉ web thật (vd https://www.nomadx.vn) để làm link trong email gửi tự động
+app.use((req, res, next) => {
+  if (req.method === 'GET' && !lastBaseUrl && req.hostname && req.hostname.includes('.')) lastBaseUrl = seo.baseUrl(req);
+  next();
+});
+// Địa chỉ đẹp: /san-pham/<tên>, /<danh-mục>, /<dòng-sản-phẩm>, /kien-thuc/<bài>, /<trang>
+app.get(/^\/(?:[A-Za-z0-9%-]+(?:\/[A-Za-z0-9%-]+)?)?\/?$/, (req, res, next) => {
+  try {
+    const ctx = seoCtx();
+    const r = resolveRoute(req.path, urlData(ctx));
+    if (!r) return next();
+    const qi = req.originalUrl.indexOf('?');
+    const search = qi >= 0 ? req.originalUrl.slice(qi) : '';
+    if (r.redirect) return res.redirect(301, r.redirect + search);
+    // Bỏ dấu / ở cuối (/san-pham/ → /san-pham) để mỗi trang chỉ có một địa chỉ
+    if (req.path.length > 1 && req.path.endsWith('/')) return res.redirect(301, req.path.replace(/\/+$/, '') + search);
+    req.query = { ...req.query, ...r.params };
+    if (!seo.renderPage(r.file, req, res, ctx, r)) next();
+  } catch (e) {
+    console.error('Lỗi trang', req.path, e.message);
+    next();
+  }
+});
 app.get(['/', '/*.html'], (req, res, next) => {
   const file = req.path === '/' ? 'index.html' : req.path.slice(1);
   try {
@@ -106,6 +143,14 @@ app.get(['/', '/*.html'], (req, res, next) => {
 });
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(seo.robotsTxt(req)));
 app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(seo.sitemapXml(req, seoCtx())));
+app.get('/llms.txt', (req, res) => res.type('text/plain').send(seo.llmsTxt(req, seoCtx())));
+// Biểu tượng web: trình duyệt và Google hay tìm /favicon.ico → dùng logo của shop
+app.get('/favicon.ico', (req, res) => {
+  const logo = (getSite(getProducts()).brand || {}).logo || '';
+  const m = logo.match(/^\/uploads\/([a-f0-9]{16}\.(?:jpg|png|webp))$/);
+  if (m) return res.redirect(302, `/img/200/${m[1]}`);
+  res.status(204).end();
+});
 app.get('/feed.xml', (req, res) => res.type('application/xml').send(seo.feedXml(req, seoCtx())));
 
 app.use(express.static(path.join(__dirname, 'public')));
@@ -151,6 +196,13 @@ const saveProducts = (products) => writeJson(PRODUCTS_FILE, products);
 const getPosts = () => readJson(POSTS_FILE, []);
 const savePosts = (posts) => writeJson(POSTS_FILE, posts);
 const reviews = createReviews({ dataDir: DATA_DIR, readJson, writeJson });
+// Email tự động (xem emailer.js). Nhớ địa chỉ web thật từ lượt truy cập gần nhất để làm link trong email.
+let lastBaseUrl = '';
+const emailer = createEmailer({
+  dataDir: DATA_DIR, readJson, writeJson, getProducts, getPosts,
+  getSite: () => getSite(getProducts()), getSubs: () => reviews.getSubs(), addSub: (e) => reviews.addSub(e),
+  urls, baseUrlFallback: () => lastBaseUrl,
+});
 
 // Cài đặt web = nội dung mặc định (data/site.json trong code) + phần chủ shop đã sửa.
 // Mục nào chưa sửa thì lấy từ .env (tên shop, hotline, Zalo, phí ship).
@@ -272,6 +324,8 @@ app.post('/api/orders', (req, res) => {
   const phone = String(customer.phone || '').replace(/[\s.-]/g, '');
   const address = String(customer.address || '').trim();
   const note = String(customer.note || '').trim().slice(0, 500);
+  const email = String(customer.email || '').trim().toLowerCase().slice(0, 120);
+  if (email && !emailer.isEmail(email)) return res.status(400).json({ error: 'Email chưa đúng.' });
 
   if (name.length < 2) return res.status(400).json({ error: 'Vui lòng nhập họ tên.' });
   if (!/^(0|\+84)\d{9}$/.test(phone))
@@ -317,7 +371,7 @@ app.post('/api/orders', (req, res) => {
   const order = {
     code: newOrderCode(orders),
     createdAt: new Date().toISOString(),
-    customer: { name, phone, address, note },
+    customer: { name, phone, address, note, ...(email ? { email } : {}) },
     items: orderItems,
     subtotal,
     shippingFee,
@@ -337,6 +391,7 @@ app.post('/api/orders', (req, res) => {
 
   console.log(`🛒 Đơn mới ${order.code} - ${order.total.toLocaleString('vi-VN')}đ - ${paymentMethod}`);
   telegram.notify(createTelegram.newOrderText(order, `${seo.baseUrl(req)}/admin.html`));
+  emailer.onOrder(order, { email, cartToken: String(req.body.cartToken || ''), subscribe: Boolean(req.body.subscribe) });
   res.status(201).json({ code: order.code, total: order.total });
 });
 
@@ -524,7 +579,7 @@ const imagesOf = (p) => [...(p.images && p.images.length ? p.images : p.image ? 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // Kiểm tra và làm sạch dữ liệu sản phẩm gửi lên từ trang quản lý
-function cleanProduct(body) {
+function cleanProduct(body, was) {
   const err = (msg) => { throw Object.assign(new Error(msg), { status: 400 }); };
   const int = (v, label, min = 0) => {
     const n = Number(v);
@@ -558,6 +613,18 @@ function cleanProduct(body) {
     color,
     description: String(body.description || '').trim().slice(0, 3000),
   };
+  // Câu hỏi thường gặp (hiện dưới mô tả + dữ liệu FAQPage cho Google/AI)
+  const faq = (Array.isArray(body.faq) ? body.faq : [])
+    .map((x) => ({ q: String((x && x.q) || '').trim().slice(0, 200), a: String((x && x.a) || '').trim().slice(0, 1000) }))
+    .filter((x) => x.q && x.a).slice(0, 10);
+  if (faq.length) product.faq = faq;
+  // Đường dẫn trang sản phẩm (/san-pham/<đường-dẫn>): để trống thì tự tạo từ tên
+  const slug = String(body.slug || '').trim().toLowerCase();
+  if (slug && (!SLUG.test(slug) || slug.length > 80)) err('Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch ngang (tối đa 80 ký tự).');
+  product.slug = slug || autoSlug(name);
+  // Tiêu đề hiện trên Google (để trống: tên sản phẩm + tên shop)
+  const seoTitle = String(body.seoTitle || '').replace(/\s+/g, ' ').trim().slice(0, 70);
+  if (seoTitle) product.seoTitle = seoTitle;
   if (oldPrice) product.oldPrice = oldPrice;
   if (v.colors.length) product.colors = v.colors;
   if (v.stockBy) product.stockBy = v.stockBy;
@@ -565,19 +632,23 @@ function cleanProduct(body) {
     product.image = images[0];
     product.images = images;
   }
+  // Video sản phẩm (xem video.js): nằm thứ 2 trong dãy ảnh ở trang sản phẩm
+  const video = videos.cleanVideo(body.video, { uploadDir: UPLOAD_DIR, isImage: (x) => IMAGE_PATH.test(x), was: was && was.video });
+  if (video) product.video = video;
   return product;
 }
 
 // Ảnh đang được dùng: ảnh sản phẩm + logo, banner, ảnh danh mục, ảnh trong các trang
 const usedImages = (products) => new Set([
-  ...products.flatMap(imagesOf), ...siteImages(getSite(products)), ...getPosts().flatMap(postImages),
+  ...products.flatMap(imagesOf), ...products.flatMap(videos.videoFiles), ...siteImages(getSite(products)), ...getPosts().flatMap(postImages),
+  ...reviews.getReviews().flatMap((r) => r.images || []),
 ]);
 
 // Xóa các file ảnh cũ nếu không còn sản phẩm nào dùng
 function removeUnusedImages(images, products) {
   const used = usedImages(products);
   for (const image of images) {
-    if (!IMAGE_PATH.test(image) || used.has(image)) continue;
+    if (!(IMAGE_PATH.test(image) || videos.VIDEO_PATH.test(image)) || used.has(image)) continue;
     fs.rm(path.join(UPLOAD_DIR, path.basename(image)), { force: true }, () => {});
   }
 }
@@ -590,7 +661,7 @@ function sweepOrphanImages() {
   const used = new Set([...usedImages(getProducts())].map((x) => path.basename(x)));
   const cutoff = Date.now() - 60 * 60 * 1000;
   for (const f of files) {
-    if (used.has(f) || !/^[a-f0-9]{16}\.(jpg|png|webp)$/.test(f)) continue;
+    if (used.has(f) || !/^[a-f0-9]{16}\.(jpg|png|webp|mp4)$/.test(f)) continue;
     const full = path.join(UPLOAD_DIR, f);
     try { if (fs.statSync(full).mtimeMs < cutoff) fs.rmSync(full, { force: true }); } catch {}
   }
@@ -603,6 +674,14 @@ function sendError(res, e) {
   if (!e.status) console.error(e);
 }
 
+// Đường dẫn không trùng sản phẩm khác (kể cả đường dẫn cũ còn đang chuyển hướng)
+function uniqueSlug(products, slug, selfId) {
+  const taken = (s) => products.some((p) => p.id !== selfId && (p.slug === s || p.id === s || (p.oldSlugs || []).includes(s)));
+  let out = slug;
+  for (let i = 2; taken(out); i++) out = `${slug}-${i}`;
+  return out;
+}
+
 // Thêm sản phẩm mới
 app.post('/api/admin/products', requireAdmin, (req, res) => {
   try {
@@ -610,6 +689,7 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
     const data = cleanProduct(req.body || {});
     let id = slugify(data.name);
     for (let i = 2; products.some((p) => p.id === id); i++) id = `${slugify(data.name)}-${i}`;
+    data.slug = uniqueSlug(products, data.slug, id);
     const product = { id, ...data, ...(data.isNew ? { newSince: new Date().toISOString() } : {}) };
     products.unshift(product); // sản phẩm mới lên đầu danh sách
     saveProducts(products);
@@ -624,12 +704,16 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
     const products = getProducts();
     const i = products.findIndex((p) => p.id === req.params.id);
     if (i < 0) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
-    const oldImages = imagesOf(products[i]);
-    const data = cleanProduct(req.body || {});
+    const oldImages = [...imagesOf(products[i]), ...videos.videoFiles(products[i])];
+    const data = cleanProduct(req.body || {}, products[i]);
     const was = products[i];
     // Giữ ngày bắt đầu "Mới" nếu nhãn vẫn còn hiệu lực; bật lại thì tính lại 30 ngày từ hôm nay
     const newSince = data.isNew ? (stillNew(was) && was.newSince) || new Date().toISOString() : undefined;
-    products[i] = { id: was.id, ...data, ...(newSince ? { newSince } : {}) };
+    // Đổi đường dẫn: giữ đường dẫn cũ để link cũ (Google, Facebook) tự chuyển sang đường dẫn mới
+    data.slug = uniqueSlug(products, data.slug, was.id);
+    const oldSlugs = [...new Set([...(was.oldSlugs || []), ...(was.slug && was.slug !== data.slug ? [was.slug] : [])])]
+      .filter((x) => x !== data.slug).slice(-20);
+    products[i] = { id: was.id, ...data, ...(oldSlugs.length ? { oldSlugs } : {}), ...(newSince ? { newSince } : {}) };
     saveProducts(products);
     removeUnusedImages(oldImages, products);
     res.json(products[i]);
@@ -657,7 +741,7 @@ app.delete('/api/admin/products/:id', requireAdmin, (req, res) => {
   if (!p) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
   const rest = products.filter((x) => x !== p);
   saveProducts(rest);
-  removeUnusedImages(imagesOf(p), rest);
+  removeUnusedImages([...imagesOf(p), ...videos.videoFiles(p)], rest);
   console.log(`🗑️  Xóa sản phẩm ${p.id}`);
   res.json({ ok: true });
 });
@@ -727,22 +811,34 @@ app.delete(`${POSTS_PATH}/:id`, requireAdmin, (req, res) => {
 // ---------------- Đánh giá sản phẩm & email nhận tin (xem reviews.js) ----------------
 const escHtml = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 reviews.routes(app, {
-  requireAdmin, sendError, getProducts,
-  onNewReview: (r, p) => telegram.notify(`⭐ <b>Đánh giá mới chờ duyệt</b>\n${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} – ${escHtml(r.name)}\n<i>${escHtml(p.name)}</i>\n${escHtml(r.text.slice(0, 300))}\n\nDuyệt trong trang quản lý → ⭐ Đánh giá & Email.`),
+  requireAdmin, sendError, getProducts, saveUpload, uploadPath: REVIEW_UPLOAD_PATH,
+  isImage: (x) => IMAGE_PATH.test(x) && fs.existsSync(path.join(UPLOAD_DIR, path.basename(x))),
+  // Ảnh của đánh giá bị xóa: xóa file nếu không còn chỗ nào dùng
+  onImagesRemoved: (imgs) => removeUnusedImages(imgs, getProducts()),
+  onNewReview: (r, p) => telegram.notify(`⭐ <b>Đánh giá mới chờ duyệt</b>\n${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} – ${escHtml(r.name)}\n<i>${escHtml(p.name)}</i>\n${escHtml(r.text.slice(0, 300))}${r.images && r.images.length ? `\n📷 Kèm ${r.images.length} ảnh` : ''}\n\nDuyệt trong trang quản lý → ⭐ Đánh giá & Email.`),
 });
 
-app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), async (req, res) => {
-  const m = String(req.body?.dataUrl || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
-  if (!m) return res.status(400).json({ error: 'Chỉ nhận ảnh JPG, PNG hoặc WEBP.' });
+// ---- Video sản phẩm (xem video.js) ----
+videos.routes(app, { requireAdmin, uploadDir: UPLOAD_DIR });
+
+// ---------------- Email tự động (xem emailer.js) ----------------
+emailer.routes(app, { requireAdmin, sendError });
+
+// Lưu ảnh tải lên (dạng data URL): kiểm tra đúng là ảnh, tối đa 5MB, tự nén (tối đa 1600px, JPEG 80%; ảnh trong suốt → WEBP)
+async function saveUpload(dataUrl) {
+  const m = String(dataUrl || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) throw Object.assign(new Error('Chỉ nhận ảnh JPG, PNG hoặc WEBP.'), { status: 400 });
   const buf = Buffer.from(m[2], 'base64');
   const type = IMAGE_TYPES[m[1]];
-  if (!type.check(buf)) return res.status(400).json({ error: 'File không phải ảnh hợp lệ.' });
-  if (buf.length > 5 * 1024 * 1024) return res.status(400).json({ error: 'Ảnh quá lớn (tối đa 5MB).' });
-  // Tự nén: thu về tối đa 1600px, JPEG 80% (ảnh trong suốt → WEBP)
+  if (!type.check(buf)) throw Object.assign(new Error('File không phải ảnh hợp lệ.'), { status: 400 });
+  if (buf.length > 5 * 1024 * 1024) throw Object.assign(new Error('Ảnh quá lớn (tối đa 5MB).'), { status: 400 });
   const small = await images.optimizeUpload(buf, type.ext);
   const file = `${crypto.randomBytes(8).toString('hex')}.${small.ext}`;
   fs.writeFileSync(path.join(UPLOAD_DIR, file), small.buf);
-  res.status(201).json({ url: `/uploads/${file}` });
+  return `/uploads/${file}`;
+}
+app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), async (req, res) => {
+  try { res.status(201).json({ url: await saveUpload(req.body?.dataUrl) }); } catch (e) { sendError(res, e); }
 });
 
 // Không tìm thấy: API trả JSON, trang web trả trang báo lỗi dễ hiểu
@@ -750,7 +846,7 @@ app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Không tìm thấy' });
   res.status(404).type('html').send(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Không tìm thấy trang</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f5f1;color:#15171a;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:20px}a{display:inline-block;margin:6px;padding:12px 20px;border-radius:999px;background:#ff6b1a;color:#fff;text-decoration:none;font-weight:700}a.o{background:#fff;color:#15171a;border:2px solid #15171a}</style></head>
-<body><div><div style="font-size:56px">🧭</div><h1>Không tìm thấy trang này</h1><p>Địa chỉ có thể bị gõ sai hoặc trang đã được đổi.</p><a href="/">Về trang chủ</a><a class="o" href="/san-pham.html">Xem sản phẩm</a></div></body></html>`);
+<body><div><div style="font-size:56px">🧭</div><h1>Không tìm thấy trang này</h1><p>Địa chỉ có thể bị gõ sai hoặc trang đã được đổi.</p><a href="/">Về trang chủ</a><a class="o" href="/san-pham">Xem sản phẩm</a></div></body></html>`);
 });
 
 // Sản phẩm cũ đang gắn "Mới" mà chưa có ngày bắt đầu: tính từ hôm nay
@@ -762,10 +858,102 @@ app.use((req, res) => {
   }
 }
 
+// Đường dẫn đẹp cho sản phẩm chưa có: lấy theo bảng soạn sẵn (noi-dung-them/duong-dan.json), không có thì tự tạo từ tên
+{
+  const ps = getProducts();
+  if (ps.some((p) => !p.slug)) {
+    let preset = {};
+    try { preset = JSON.parse(fs.readFileSync(path.join(__dirname, 'noi-dung-them', 'duong-dan.json'), 'utf8')); } catch {}
+    for (const p of ps) if (!p.slug) p.slug = uniqueSlug(ps, preset[p.id] || autoSlug(p.name), p.id);
+    saveProducts(ps);
+    console.log('[đường dẫn] Đã tạo đường dẫn đẹp cho sản phẩm.');
+  }
+}
+
+// Tiêu đề Google soạn sẵn theo bảng từ khóa (noi-dung-them/tieu-de-seo.json): điền 1 lần cho sản phẩm chưa có
+{
+  let preset = {};
+  try { preset = JSON.parse(fs.readFileSync(path.join(__dirname, 'noi-dung-them', 'tieu-de-seo.json'), 'utf8')); } catch {}
+  const doneFile = path.join(DATA_DIR, 'tieu-de-da-them.json');
+  const done = new Set(readJson(doneFile, []));
+  const ps = getProducts();
+  let changed = false;
+  for (const p of ps) {
+    if (!preset[p.id] || done.has(p.id)) continue;
+    if (!p.seoTitle) { p.seoTitle = String(preset[p.id]).slice(0, 70); changed = true; }
+    done.add(p.id);
+  }
+  if (changed) saveProducts(ps);
+  writeJson(doneFile, [...done]);
+}
+
+// Nội dung soạn sẵn (mô tả, FAQ) cho sản phẩm: điền một lần, chỉ vào ô đang trống.
+// Đã điền sản phẩm nào thì ghi nhớ, chủ shop xóa đi sau này cũng không bị điền lại.
+{
+  const src = path.join(__dirname, 'noi-dung-them', 'san-pham.json');
+  const doneFile = path.join(DATA_DIR, 'noi-dung-da-them.json');
+  if (fs.existsSync(src)) {
+    try {
+      const items = JSON.parse(fs.readFileSync(src, 'utf8'));
+      const done = readJson(doneFile, []);
+      const ps = getProducts();
+      let changed = false;
+      for (const it of items) {
+        const key = `${it.id}:${(it.description || '').length}:${(it.faq || []).length}`;
+        const p = ps.find((x) => x.id === it.id);
+        if (!p || done.includes(key)) continue;
+        if (it.thayThe) {
+          // Viết lại: sao lưu bản cũ trước khi thay
+          const bakFile = path.join(DATA_DIR, 'noi-dung-sao-luu.json');
+          const bak = readJson(bakFile, []);
+          bak.push({ id: p.id, at: new Date().toISOString(), description: p.description || '', faq: p.faq || [] });
+          writeJson(bakFile, bak);
+          if (it.description) p.description = String(it.description).slice(0, 3000);
+          if ((it.faq || []).length) p.faq = it.faq.slice(0, 10);
+        } else {
+          if (!String(p.description || '').trim() && it.description) p.description = String(it.description).slice(0, 3000);
+          if (!(p.faq || []).length && (it.faq || []).length) p.faq = it.faq.slice(0, 10);
+        }
+        done.push(key);
+        changed = true;
+      }
+      if (changed) { saveProducts(ps); writeJson(doneFile, done); console.log('[nội dung] Đã điền mô tả / FAQ soạn sẵn.'); }
+    } catch (e) { console.error('[nội dung] Lỗi:', e.message); }
+  }
+}
+
+// Nội dung soạn sẵn cho trang thông tin (noi-dung-them/trang.json): THÊM vào cuối trang, một lần,
+// không sửa phần chủ shop đã viết. Trang đã có đoạn "neuChuaCo" (vd: Câu hỏi thường gặp) thì bỏ qua.
+{
+  const src = path.join(__dirname, 'noi-dung-them', 'trang.json');
+  const doneFile = path.join(DATA_DIR, 'trang-da-them.json');
+  if (fs.existsSync(src) && fs.existsSync(SITE_FILE)) {
+    try {
+      const items = JSON.parse(fs.readFileSync(src, 'utf8'));
+      const done = readJson(doneFile, []);
+      const raw = readJson(SITE_FILE, {});
+      let changed = false;
+      for (const it of items) {
+        const key = `${it.slug}:${String(it.them || '').length}`;
+        const pg = (raw.pages || []).find((x) => x.slug === it.slug);
+        if (!pg || done.includes(key)) continue;
+        if (!(it.neuChuaCo && String(pg.content || '').includes(it.neuChuaCo))) {
+          const next = `${String(pg.content || '').trimEnd()}\n\n${it.them}`;
+          if (next.length <= 30000) { pg.content = next; changed = true; }
+        }
+        done.push(key);
+      }
+      writeJson(doneFile, done);
+      if (changed) { writeJson(SITE_FILE, raw); console.log('[nội dung] Đã thêm FAQ vào trang thông tin.'); }
+    } catch (e) { console.error('[nội dung] Lỗi trang:', e.message); }
+  }
+}
+
 app.listen(PORT, () => {
   console.log(`✅ ${SHOP.name} đang chạy tại http://localhost:${PORT}`);
   if (!QR_ENABLED) console.log('ℹ️  Chưa điền BANK_ID / BANK_ACCOUNT_NO trong .env nên tạm tắt thanh toán QR.');
   if (!process.env.SEPAY_API_KEY) console.log('ℹ️  Chưa điền SEPAY_API_KEY nên chưa tự xác nhận chuyển khoản.');
   // Nén lại ảnh cũ (chạy nền, mỗi ảnh một lần)
+  emailer.start();
   setTimeout(() => images.optimizeExisting(UPLOAD_DIR).catch((e) => console.warn('[ảnh]', e.message)), 5000);
 });

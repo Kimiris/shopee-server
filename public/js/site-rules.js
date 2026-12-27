@@ -61,7 +61,7 @@
     const h = site.hero;
     if (h && !h.v && Array.isArray(h.buttons) && h.buttons.length < 3
         && !h.buttons.some((b) => /act=chay-bo(&|$)/.test(b.link || ''))) {
-      h.buttons = [...h.buttons, { label: 'Đồ chạy bộ', link: '/san-pham.html?act=chay-bo' }];
+      h.buttons = [...h.buttons, { label: 'Đồ chạy bộ', link: '/phu-kien-chay-bo' }];
     }
     return site;
   }
@@ -175,7 +175,7 @@
           id = base;
           for (let i = 2; out.some((o) => o.id === id) || (!x.id && (oldList || []).some((o) => o.id === id)); i++) id = `${base}-${i}`;
         }
-        out.push({ id, name: nm, emoji: str(x.emoji, 8), desc: str(x.desc, 100), image: img(x.image), seoText: str(x.seoText, 8000) });
+        out.push({ id, name: nm, emoji: str(x.emoji, 8), desc: str(x.desc, 100), image: img(x.image), seoText: str(x.seoText, 8000), seoTitle: str(x.seoTitle, 70) });
       }
       for (const o of oldList || []) {
         if (out.some((x) => x.id === o.id)) continue;
@@ -293,9 +293,134 @@
   const publishedPosts = (posts) => posts.filter((p) => p.published)
     .sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
 
+
+  // ---------------- Tiêu đề hiện trên Google (thẻ title) ----------------
+  // Danh mục / dòng sản phẩm chưa tự đặt "Tiêu đề Google" thì dùng tiêu đề có từ khóa dưới đây
+  const SEO_TITLES = {
+    all: 'Phụ kiện chạy bộ, chạy trail, trekking | NomadX',
+    line: {
+      'chay-bo': 'Phụ kiện chạy bộ: mũ, tất, bình nước, ống tay | NomadX',
+      'chay-trail': 'Đồ chạy trail: mũ, tất, vest nước, gậy | NomadX',
+      trekking: 'Đồ trekking, leo núi: gậy, tất len, mũ, túi nước | NomadX',
+    },
+    cat: {
+      mu: 'Mũ chạy bộ, mũ chạy trail, mũ trekking | NomadX',
+      tat: 'Tất chạy bộ, tất chạy trail, tất trekking | NomadX',
+      'khan-bang-do': 'Khăn ống đa năng, băng đô chạy bộ | NomadX',
+      'vest-binh-nuoc': 'Vest nước, bình nước mềm chạy trail | NomadX',
+      'phu-kien': 'Phụ kiện chạy bộ, trekking, leo núi | NomadX',
+      'phu-kien-khac': 'Phụ kiện khác cho chạy bộ, trekking | NomadX',
+      giay: 'Giày chạy bộ, giày chạy trail | NomadX',
+      balo: 'Balo trekking, vest chạy trail | NomadX',
+      ao: 'Áo chạy bộ, áo trekking | NomadX',
+      quan: 'Quần chạy bộ, quần trekking | NomadX',
+    },
+  };
+  const seoTitleOf = (kind, it) => (it && it.seoTitle) || (kind === 'all' ? SEO_TITLES.all : it && (SEO_TITLES[kind] || {})[it.id]) || '';
+
+  // ---------------- Đường dẫn đẹp cho SEO ----------------
+  // /san-pham/<tên-sản-phẩm>, /<danh-mục>, /<dòng-sản-phẩm>, /kien-thuc/<bài-viết>, /<trang-thông-tin>
+  // Dùng chung cho server (đổi hướng 301, sitemap) và trình duyệt (tạo link, đọc địa chỉ).
+  const LINE_SLUGS = { 'chay-bo': 'phu-kien-chay-bo', 'chay-trail': 'do-chay-trail', trekking: 'do-trekking' };
+  const CAT_SLUGS = { 'khan-bang-do': 'khan-ong-da-nang' };
+  // Tên không dùng làm đường dẫn danh mục / trang (trùng trang có sẵn của web)
+  const RESERVED = new Set(['san-pham', 'kien-thuc', 'api', 'uploads', 'img', 'js', 'css', 'admin', 'quan-ly', 'quanly',
+    'login', 'dang-nhap', 'checkout', 'gio-hang', 'thanh-toan', 'order', 'tra-cuu', 'chinh-sach', 'index', 'blog',
+    'product', 'trang', 'bai-viet']);
+  const enc = encodeURIComponent;
+  const catSlug = (c) => (c && (c.slug || CAT_SLUGS[c.id] || c.id)) || '';
+  const lineSlug = (l) => (l && (l.slug || LINE_SLUGS[l.id] || `do-${l.id}`)) || '';
+  const productSlug = (p) => (p && (p.slug || p.id)) || '';
+  // Đường dẫn tự tạo từ tên sản phẩm: bỏ dấu, tối đa ~60 ký tự, không cắt giữa chữ
+  function autoSlug(name) {
+    const full = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (full.length <= 60) return full || 'san-pham';
+    const cut = full.slice(0, 61);
+    return cut.slice(0, cut.lastIndexOf('-') > 20 ? cut.lastIndexOf('-') : 60).replace(/-+$/, '');
+  }
+  const qs = (obj) => {
+    const parts = Object.entries(obj || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${enc(k)}=${enc(v)}`);
+    return parts.length ? '?' + parts.join('&') : '';
+  };
+  const urls = {
+    product: (p) => `/san-pham/${productSlug(p)}`,
+    category: (c) => `/${catSlug(c)}`,
+    line: (l) => `/${lineSlug(l)}`,
+    page: (slug) => `/${slug}`,
+    post: (slug) => `/kien-thuc/${enc(slug)}`,
+    blog: (topic) => '/kien-thuc' + qs({ 'chu-de': topic }),
+    // Trang danh sách: danh mục / dòng sản phẩm thành đường dẫn, phần còn lại (tìm, sắp xếp) giữ ở sau dấu ?
+    list: (data, f = {}) => {
+      const cat = (data.categories || []).find((c) => c.id === f.cat);
+      const line = (data.lines || []).find((l) => l.id === f.act);
+      const rest = { q: f.q, sort: f.sort };
+      if (cat) return `/${catSlug(cat)}` + qs({ act: line ? line.id : f.act, ...rest });
+      if (line) return `/${lineSlug(line)}` + qs(rest);
+      return '/san-pham' + qs({ cat: f.cat, act: f.act, ...rest });
+    },
+  };
+  const findProductBySlug = (products, s) => (products || []).find((p) => productSlug(p) === s)
+    || (products || []).find((p) => p.id === s || (p.oldSlugs || []).includes(s));
+
+  // Đọc đường dẫn đẹp → trang cần hiện. Trả { file, params } hoặc { redirect } hoặc null (không phải đường dẫn đẹp).
+  function resolveRoute(pathname, data) {
+    let path = String(pathname || '/').replace(/\/+$/, '') || '/';
+    let m;
+    try { path = decodeURIComponent(path); } catch { return null; }
+    if (path === '/') return { file: 'index.html', params: {} };
+    if (path === '/san-pham') return { file: 'san-pham.html', params: {} };
+    if (path === '/kien-thuc') return { file: 'blog.html', params: {} };
+    if (path === '/blog') return { redirect: '/kien-thuc' };
+    if ((m = path.match(/^\/san-pham\/([^/]+)$/))) {
+      const p = findProductBySlug(data.products, m[1]);
+      if (p && productSlug(p) !== m[1]) return { redirect: urls.product(p) }; // tên cũ → tên mới
+      return { file: 'product.html', params: { id: p ? p.id : m[1] } };
+    }
+    if ((m = path.match(/^\/kien-thuc\/([^/]+)$/))) return { file: 'bai-viet.html', params: { p: m[1] } };
+    if (!(m = path.match(/^\/([a-z0-9-]+)$/)) || RESERVED.has(m[1])) return null;
+    const s = m[1];
+    const cat = (data.categories || []).find((c) => catSlug(c) === s);
+    if (cat) return { file: 'san-pham.html', params: { cat: cat.id } };
+    const line = (data.lines || []).find((l) => lineSlug(l) === s);
+    if (line) return { file: 'san-pham.html', params: { act: line.id } };
+    const pg = (data.pages || []).find((x) => x.slug === s);
+    if (pg) return { file: 'trang.html', params: { p: pg.slug } };
+    return null;
+  }
+
+  // Địa chỉ kiểu cũ (/product.html?id=…) → địa chỉ đẹp. Trả null nếu không cần đổi.
+  function legacyUrl(file, q, data) {
+    q = q || {};
+    if (file === 'index.html') return '/';
+    if (file === 'product.html') {
+      const p = findProductBySlug(data.products, String(q.id || ''));
+      return p ? urls.product(p) : (q.id ? `/san-pham/${enc(q.id)}` : '/san-pham');
+    }
+    if (file === 'san-pham.html') return urls.list(data, { cat: q.cat, act: q.act, q: q.q, sort: q.sort });
+    if (file === 'blog.html') return urls.blog(q['chu-de']);
+    if (file === 'bai-viet.html') return q.p ? urls.post(q.p) : '/kien-thuc';
+    if (file === 'trang.html') {
+      const pg = (data.pages || []).find((x) => x.slug === q.p);
+      return pg ? urls.page(pg.slug) : null;
+    }
+    return null;
+  }
+  // Link trong nội dung (nút ảnh bìa, bài viết…) còn ghi kiểu cũ → đổi sang kiểu mới
+  function prettyHref(href, data) {
+    const m = String(href || '').match(/^\/(index|product|san-pham|blog|bai-viet|trang)\.html(\?[^#]*)?(#.*)?$/);
+    if (!m) return href;
+    const q = {};
+    new URLSearchParams(m[2] || '').forEach((v, k) => { q[k] = v; });
+    const out = legacyUrl(`${m[1]}.html`, q, data);
+    return out ? out + (m[3] || '') : href;
+  }
+
   const api = {
     slugify, mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, fillText, cleanSite, OLD_NAMES,
     cleanPost, postImages, postSummary, publishedPosts,
+    SEO_TITLES, seoTitleOf,
+    urls, autoSlug, resolveRoute, legacyUrl, prettyHref, findProductBySlug, catSlug, lineSlug, RESERVED,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
