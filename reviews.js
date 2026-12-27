@@ -1,6 +1,7 @@
 // Đánh giá sản phẩm + email đăng ký nhận tin
 //  - Khách gửi đánh giá ở trang sản phẩm → chờ chủ shop duyệt trong trang quản lý → mới hiện ra.
 //  - Chủ shop cũng tự thêm được đánh giá (VD chép từ đánh giá thật của khách trên Shopee), hiện ngay.
+//  - Khách được gửi kèm tối đa 5 ảnh (tự nén), ảnh chỉ hiện khi đánh giá được duyệt.
 //  - Email ở ô "Nhận tin ưu đãi" được lưu lại, xem và tải file CSV trong trang quản lý.
 const path = require('path');
 const crypto = require('crypto');
@@ -29,6 +30,16 @@ module.exports = function createReviews({ dataDir, readJson, writeJson }) {
     return false;
   }
 
+  const MAX_IMAGES = 5;
+  let isImage = () => false;
+  function cleanImages(list) {
+    if (list == null) return [];
+    if (!Array.isArray(list)) throw err('Ảnh không hợp lệ.');
+    const out = [...new Set(list.map(String))].slice(0, MAX_IMAGES);
+    if (out.some((x) => !isImage(x))) throw err('Có ảnh chưa tải lên xong, hãy chọn lại ảnh.');
+    return out;
+  }
+
   function clean(body, { admin = false } = {}) {
     const productId = str(body.productId, 120);
     const name = str(body.name, 40);
@@ -38,11 +49,11 @@ module.exports = function createReviews({ dataDir, readJson, writeJson }) {
     if (name.length < 2) throw err('Nhập tên của bạn (ít nhất 2 ký tự).');
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw err('Chọn số sao từ 1 đến 5.');
     if (text.length < (admin ? 0 : 10)) throw err('Viết vài dòng nhận xét (ít nhất 10 ký tự).');
-    return { productId, name, rating, text };
+    return { productId, name, rating, text, images: cleanImages(body.images) };
   }
 
   // Thông tin đánh giá cho khách xem (không kèm số điện thoại)
-  const publicReview = (r) => ({ id: r.id, name: r.name, rating: r.rating, text: r.text, createdAt: r.createdAt });
+  const publicReview = (r) => ({ id: r.id, name: r.name, rating: r.rating, text: r.text, images: r.images || [], createdAt: r.createdAt });
   const approvedFor = (productId) => getReviews()
     .filter((r) => r.approved && r.productId === productId)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -53,8 +64,18 @@ module.exports = function createReviews({ dataDir, readJson, writeJson }) {
     return { count, avg, list };
   }
 
-  function routes(app, { requireAdmin, sendError, getProducts, onNewReview }) {
+  function routes(app, { requireAdmin, sendError, getProducts, onNewReview, saveUpload, uploadPath, isImage: imageCheck, onImagesRemoved }) {
     const json = require('express').json({ limit: '20kb' });
+    isImage = imageCheck || isImage;
+    const removed = (imgs) => { if (imgs && imgs.length && onImagesRemoved) onImagesRemoved(imgs); };
+
+    // Khách tải ảnh kèm đánh giá (mỗi IP tối đa 20 ảnh/giờ). Ảnh không gắn vào đánh giá nào sẽ tự bị dọn sau 1 giờ.
+    if (saveUpload && uploadPath) app.post(uploadPath, require('express').json({ limit: '8mb' }), async (req, res) => {
+      try {
+        if (limited(req.ip, 'review-img', 20)) throw err('Bạn tải ảnh hơi nhiều, thử lại sau nhé.', 429);
+        res.status(201).json({ url: await saveUpload(req.body && req.body.dataUrl) });
+      } catch (e) { sendError(res, e); }
+    });
 
     app.get('/api/reviews', (req, res) => {
       const { count, avg, list } = summary(String(req.query.product || ''));
@@ -113,10 +134,23 @@ module.exports = function createReviews({ dataDir, readJson, writeJson }) {
       saveReviews(all);
       res.json(r);
     });
+    // Bỏ 1 ảnh khỏi đánh giá (VD ảnh không phù hợp)
+    app.delete('/api/admin/reviews/:id/images', requireAdmin, (req, res) => {
+      const all = getReviews();
+      const r = all.find((x) => x.id === req.params.id);
+      if (!r) return res.status(404).json({ error: 'Không tìm thấy đánh giá' });
+      const img = String(req.query.url || '');
+      r.images = (r.images || []).filter((x) => x !== img);
+      saveReviews(all);
+      removed([img]);
+      res.json(r);
+    });
     app.delete('/api/admin/reviews/:id', requireAdmin, (req, res) => {
       const all = getReviews();
       if (!all.some((x) => x.id === req.params.id)) return res.status(404).json({ error: 'Không tìm thấy đánh giá' });
-      saveReviews(all.filter((x) => x.id !== req.params.id));
+      const gone = all.find((x) => x.id === req.params.id);
+      saveReviews(all.filter((x) => x !== gone));
+      removed(gone.images);
       res.json({ ok: true });
     });
     app.get('/api/admin/subscribers', requireAdmin, (req, res) => res.json(getSubs()));

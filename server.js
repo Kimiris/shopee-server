@@ -63,10 +63,11 @@ const QR_ENABLED = Boolean(SHOP.bankId && SHOP.accountNo);
 // Đọc dữ liệu JSON gửi lên (giới hạn 100KB). Riêng đường tải ảnh và lưu cài đặt web
 // (cần đăng nhập) cho phép lớn hơn, xử lý ở dưới.
 const UPLOAD_PATH = '/api/admin/upload';
+const REVIEW_UPLOAD_PATH = '/api/reviews/upload'; // khách tải ảnh kèm đánh giá
 const SITE_PATH = '/api/admin/site';
 const POSTS_PATH = '/api/admin/posts';
 app.use((req, res, next) =>
-  req.path === UPLOAD_PATH || req.path === SITE_PATH || req.path.startsWith(POSTS_PATH) ? next() : express.json()(req, res, next));
+  req.path === UPLOAD_PATH || req.path === REVIEW_UPLOAD_PATH || req.path === SITE_PATH || req.path.startsWith(POSTS_PATH) ? next() : express.json()(req, res, next));
 
 // SEO: các trang HTML được điền sẵn tiêu đề, mô tả, ảnh chia sẻ và mã theo dõi (xem seo.js)
 app.set('trust proxy', true); // Railway đứng trước web, để biết đúng tên miền + https
@@ -636,6 +637,7 @@ function cleanProduct(body) {
 // Ảnh đang được dùng: ảnh sản phẩm + logo, banner, ảnh danh mục, ảnh trong các trang
 const usedImages = (products) => new Set([
   ...products.flatMap(imagesOf), ...siteImages(getSite(products)), ...getPosts().flatMap(postImages),
+  ...reviews.getReviews().flatMap((r) => r.images || []),
 ]);
 
 // Xóa các file ảnh cũ nếu không còn sản phẩm nào dùng
@@ -805,25 +807,31 @@ app.delete(`${POSTS_PATH}/:id`, requireAdmin, (req, res) => {
 // ---------------- Đánh giá sản phẩm & email nhận tin (xem reviews.js) ----------------
 const escHtml = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 reviews.routes(app, {
-  requireAdmin, sendError, getProducts,
-  onNewReview: (r, p) => telegram.notify(`⭐ <b>Đánh giá mới chờ duyệt</b>\n${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} – ${escHtml(r.name)}\n<i>${escHtml(p.name)}</i>\n${escHtml(r.text.slice(0, 300))}\n\nDuyệt trong trang quản lý → ⭐ Đánh giá & Email.`),
+  requireAdmin, sendError, getProducts, saveUpload, uploadPath: REVIEW_UPLOAD_PATH,
+  isImage: (x) => IMAGE_PATH.test(x) && fs.existsSync(path.join(UPLOAD_DIR, path.basename(x))),
+  // Ảnh của đánh giá bị xóa: xóa file nếu không còn chỗ nào dùng
+  onImagesRemoved: (imgs) => removeUnusedImages(imgs, getProducts()),
+  onNewReview: (r, p) => telegram.notify(`⭐ <b>Đánh giá mới chờ duyệt</b>\n${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} – ${escHtml(r.name)}\n<i>${escHtml(p.name)}</i>\n${escHtml(r.text.slice(0, 300))}${r.images && r.images.length ? `\n📷 Kèm ${r.images.length} ảnh` : ''}\n\nDuyệt trong trang quản lý → ⭐ Đánh giá & Email.`),
 });
 
 // ---------------- Email tự động (xem emailer.js) ----------------
 emailer.routes(app, { requireAdmin, sendError });
 
-app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), async (req, res) => {
-  const m = String(req.body?.dataUrl || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
-  if (!m) return res.status(400).json({ error: 'Chỉ nhận ảnh JPG, PNG hoặc WEBP.' });
+// Lưu ảnh tải lên (dạng data URL): kiểm tra đúng là ảnh, tối đa 5MB, tự nén (tối đa 1600px, JPEG 80%; ảnh trong suốt → WEBP)
+async function saveUpload(dataUrl) {
+  const m = String(dataUrl || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) throw Object.assign(new Error('Chỉ nhận ảnh JPG, PNG hoặc WEBP.'), { status: 400 });
   const buf = Buffer.from(m[2], 'base64');
   const type = IMAGE_TYPES[m[1]];
-  if (!type.check(buf)) return res.status(400).json({ error: 'File không phải ảnh hợp lệ.' });
-  if (buf.length > 5 * 1024 * 1024) return res.status(400).json({ error: 'Ảnh quá lớn (tối đa 5MB).' });
-  // Tự nén: thu về tối đa 1600px, JPEG 80% (ảnh trong suốt → WEBP)
+  if (!type.check(buf)) throw Object.assign(new Error('File không phải ảnh hợp lệ.'), { status: 400 });
+  if (buf.length > 5 * 1024 * 1024) throw Object.assign(new Error('Ảnh quá lớn (tối đa 5MB).'), { status: 400 });
   const small = await images.optimizeUpload(buf, type.ext);
   const file = `${crypto.randomBytes(8).toString('hex')}.${small.ext}`;
   fs.writeFileSync(path.join(UPLOAD_DIR, file), small.buf);
-  res.status(201).json({ url: `/uploads/${file}` });
+  return `/uploads/${file}`;
+}
+app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), async (req, res) => {
+  try { res.status(201).json({ url: await saveUpload(req.body?.dataUrl) }); } catch (e) { sendError(res, e); }
 });
 
 // Không tìm thấy: API trả JSON, trang web trả trang báo lỗi dễ hiểu
