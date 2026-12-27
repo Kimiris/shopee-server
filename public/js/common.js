@@ -782,3 +782,83 @@ function lineBgSVG(kind) {
   }[kind] || '';
   return `<svg class="line-bg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art}</svg>`;
 }
+
+// ---------- Ảnh kèm đánh giá ----------
+// Thu nhỏ ảnh ngay trên máy khách trước khi tải lên (ảnh điện thoại 5–10MB → vài trăm KB)
+async function shrinkImage(file, max = 1600) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, bad) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => bad(new Error('Không đọc được ảnh này. Hãy chọn ảnh JPG hoặc PNG.'));
+      i.src = url;
+    });
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale);
+    c.height = Math.round(img.naturalHeight * scale);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// Ô chọn ảnh (tối đa `max` ảnh). upload(dataUrl) → trả về địa chỉ ảnh.
+function photoPicker({ upload, max = 5, value = [] }) {
+  const urls = [...value];
+  let busy = 0;
+  const input = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+  const grid = el('div', { class: 'photo-pick' });
+  const draw = () => {
+    grid.replaceChildren(
+      ...urls.map((u) => el('div', { class: 'photo-pick-item' },
+        el('img', { src: imgSrc(u, 200), alt: 'Ảnh đã chọn', loading: 'lazy' }),
+        el('button', { type: 'button', class: 'photo-pick-del', 'aria-label': 'Bỏ ảnh này', onclick: () => { urls.splice(urls.indexOf(u), 1); draw(); } }, '×'))),
+      ...Array.from({ length: busy }, () => el('div', { class: 'photo-pick-item loading' }, el('span', {}, 'Đang tải…'))),
+      urls.length + busy < max ? el('button', { type: 'button', class: 'photo-pick-add', onclick: () => input.click() },
+        el('b', {}, '📷'), el('span', {}, `Thêm ảnh (${urls.length}/${max})`)) : '');
+  };
+  input.addEventListener('change', async () => {
+    const files = [...input.files].filter((f) => f.type.startsWith('image/')).slice(0, max - urls.length - busy);
+    input.value = '';
+    busy += files.length; draw();
+    await Promise.all(files.map(async (f) => {
+      try { urls.push(await upload(await shrinkImage(f))); } catch (e) { toast(e.message); }
+      busy--; draw();
+    }));
+  });
+  draw();
+  return { node: el('div', {}, grid, input), urls: () => [...urls], busy: () => busy > 0 };
+}
+
+// Dãy ảnh nhỏ của một đánh giá; bấm vào để xem ảnh lớn
+function reviewPhotos(images) {
+  if (!images || !images.length) return '';
+  return el('div', { class: 'review-photos' }, ...images.map((u, i) =>
+    el('button', { type: 'button', class: 'review-photo', 'aria-label': `Xem ảnh ${i + 1}`, onclick: () => photoViewer(images, i) },
+      el('img', { src: imgSrc(u, 200), alt: `Ảnh khách chụp ${i + 1}`, loading: 'lazy' }))));
+}
+function photoViewer(images, start = 0) {
+  let i = start;
+  const img = el('img', { alt: 'Ảnh khách chụp' });
+  const count = el('span', { class: 'pv-count' });
+  const show = () => { img.src = imgSrc(images[i], 800); count.textContent = images.length > 1 ? `${i + 1}/${images.length}` : ''; };
+  const go = (d) => { i = (i + d + images.length) % images.length; show(); };
+  const close = () => { box.remove(); document.removeEventListener('keydown', key); };
+  const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); };
+  const many = images.length > 1;
+  const box = el('div', { class: 'photo-viewer', role: 'dialog', 'aria-label': 'Xem ảnh', onclick: (e) => { if (e.target === box) close(); } },
+    img, count,
+    el('button', { type: 'button', class: 'pv-close', 'aria-label': 'Đóng', onclick: close }, '×'),
+    many ? el('button', { type: 'button', class: 'pv-prev', 'aria-label': 'Ảnh trước', onclick: () => go(-1) }, '‹') : '',
+    many ? el('button', { type: 'button', class: 'pv-next', 'aria-label': 'Ảnh sau', onclick: () => go(1) }, '›') : '');
+  let x0 = null;
+  box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', (e) => { if (x0 != null && many) { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); } x0 = null; });
+  document.addEventListener('keydown', key);
+  show();
+  document.body.append(box);
+}

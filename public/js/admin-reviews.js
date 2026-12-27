@@ -17,6 +17,10 @@ async function renderReviewsAdmin(main, { adminApi }) {
     try { await adminApi(`/api/admin/reviews/${r.id}`, { method: 'PUT', body: JSON.stringify({ approved }) }); toast(approved ? 'Đã duyệt, đánh giá đang hiện trên web' : 'Đã ẩn đánh giá'); again(); }
     catch (e) { toast(e.message); }
   }
+  async function removePhoto(r, url) {
+    if (!confirm('Bỏ ảnh này khỏi đánh giá?')) return;
+    try { await adminApi(`/api/admin/reviews/${r.id}/images?url=${encodeURIComponent(url)}`, { method: 'DELETE' }); toast('Đã bỏ ảnh'); again(); } catch (e) { toast(e.message); }
+  }
   async function remove(r) {
     if (!confirm(`Xóa hẳn đánh giá của "${r.name}"?`)) return;
     try { await adminApi(`/api/admin/reviews/${r.id}`, { method: 'DELETE' }); toast('Đã xóa'); again(); } catch (e) { toast(e.message); }
@@ -30,7 +34,10 @@ async function renderReviewsAdmin(main, { adminApi }) {
         r.phone ? el('small', {}, `📞 ${r.phone}`) : '',
         el('small', {}, r.source === 'shop' ? 'Shop thêm' : 'Khách gửi'), el('small', {}, date(r.createdAt))),
       el('div', { class: 'muted', style: 'font-size:13px' }, pname(r.productId)),
-      r.text ? el('p', {}, r.text) : ''),
+      r.text ? el('p', {}, r.text) : '',
+      r.images && r.images.length ? el('div', { class: 'review-photos' }, ...r.images.map((u, i) => el('span', { class: 'review-photo-wrap' },
+        el('button', { type: 'button', class: 'review-photo', title: 'Xem ảnh lớn', onclick: () => photoViewer(r.images, i) }, el('img', { src: imgSrc(u, 200), alt: '', loading: 'lazy' })),
+        el('button', { type: 'button', class: 'photo-pick-del', title: 'Bỏ ảnh này', onclick: () => removePhoto(r, u) }, '×')))) : ''),
     el('div', { class: 'review-admin-actions' },
       r.approved
         ? el('button', { class: 'btn btn-outline btn-sm', onclick: () => setApproved(r, false) }, 'Ẩn')
@@ -39,9 +46,11 @@ async function renderReviewsAdmin(main, { adminApi }) {
 
   // Form chủ shop tự thêm đánh giá
   const d = { productId: (PRODUCTS[0] || {}).id || '', name: '', rating: 5, text: '' };
+  const shopPhotos = photoPicker({ upload: async (dataUrl) => (await adminApi('/api/admin/upload', { method: 'POST', body: JSON.stringify({ dataUrl }) })).url });
   const addForm = el('form', { class: 'sub-card review-add', onsubmit: async (e) => {
     e.preventDefault();
-    try { await adminApi('/api/admin/reviews', { method: 'POST', body: JSON.stringify(d) }); toast('Đã thêm đánh giá'); again(); }
+    if (shopPhotos.busy()) return toast('Ảnh đang tải lên, chờ vài giây.');
+    try { await adminApi('/api/admin/reviews', { method: 'POST', body: JSON.stringify({ ...d, images: shopPhotos.urls() }) }); toast('Đã thêm đánh giá'); again(); }
     catch (err) { toast(err.message); }
   } },
     el('b', {}, '➕ Thêm đánh giá'),
@@ -53,6 +62,7 @@ async function renderReviewsAdmin(main, { adminApi }) {
         el('select', { onchange: (e) => { d.rating = Number(e.target.value); } }, ...[5, 4, 3, 2, 1].map((n) => el('option', { value: n }, '★'.repeat(n)))))),
     el('div', { class: 'field' }, el('label', {}, 'Tên khách'), el('input', { required: true, maxlength: 40, oninput: (e) => { d.name = e.target.value; } })),
     el('div', { class: 'field' }, el('label', {}, 'Nhận xét'), el('textarea', { rows: 3, maxlength: 1000, oninput: (e) => { d.text = e.target.value; } })),
+    el('div', { class: 'field' }, el('label', {}, 'Ảnh khách gửi (tối đa 5)'), shopPhotos.node),
     el('button', { class: 'btn btn-primary' }, 'Thêm đánh giá'));
 
   // Email đăng ký nhận tin
@@ -70,7 +80,7 @@ async function renderReviewsAdmin(main, { adminApi }) {
     mail ? emailAutoPanel(mail, { adminApi, again }) : '',
     el('h2', {}, `⭐ Đánh giá chờ duyệt (${pending.length})`),
     pending.length ? el('div', { class: 'review-admin-list' }, ...pending.map(row))
-      : el('p', { class: 'muted' }, 'Không có đánh giá nào chờ duyệt. Khi khách gửi đánh giá, bạn cũng nhận tin báo qua Telegram (nếu đã kết nối).'),
+      : el('p', { class: 'muted' }, 'Không có đánh giá nào chờ duyệt. Khi khách gửi đánh giá, bạn cũng nhận tin báo qua Telegram (nếu đã kết nối). Ảnh khách gửi chỉ hiện trên web sau khi bạn duyệt; bấm × trên ảnh để bỏ ảnh không phù hợp.'),
     addForm,
     el('h2', { style: 'margin-top:28px' }, `Đang hiện trên web (${shown.length})`),
     shown.length ? el('div', { class: 'review-admin-list' }, ...shown.map(row)) : el('p', { class: 'muted' }, 'Chưa có.'),
