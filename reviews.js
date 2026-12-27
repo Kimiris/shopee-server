@@ -127,5 +127,14 @@ module.exports = function createReviews({ dataDir, readJson, writeJson }) {
     });
   }
 
-  return { routes, summary, getReviews };
+  // Thêm email vào danh sách nhận tin (dùng khi khách tích "nhận ưu đãi" lúc đặt hàng)
+  function addSub(email) {
+    email = str(email, 120).toLowerCase();
+    const subs = getSubs();
+    if (!email || subs.some((s) => s.email === email)) return;
+    subs.unshift({ email, createdAt: new Date().toISOString() });
+    saveSubs(subs.slice(0, 50000));
+  }
+
+  return { routes, summary, getReviews, getSubs, addSub };
 };

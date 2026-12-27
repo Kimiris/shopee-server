@@ -12,6 +12,7 @@ const seo = require('./seo');
 const createTelegram = require('./telegram');
 const images = require('./images');
 const createReviews = require('./reviews');
+const createEmailer = require('./emailer');
 const {
   mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, cleanSite, cleanPost, postImages, postSummary, publishedPosts,
   urls, autoSlug, resolveRoute, legacyUrl,
@@ -106,6 +107,11 @@ app.get(['/index.html', '/product.html', '/san-pham.html', '/blog.html', '/bai-v
   } catch (e) { console.error('Lỗi đổi địa chỉ', e.message); }
   next();
 });
+// Nhớ địa chỉ web thật (vd https://www.nomadx.vn) để làm link trong email gửi tự động
+app.use((req, res, next) => {
+  if (req.method === 'GET' && !lastBaseUrl && req.hostname && req.hostname.includes('.')) lastBaseUrl = seo.baseUrl(req);
+  next();
+});
 // Địa chỉ đẹp: /san-pham/<tên>, /<danh-mục>, /<dòng-sản-phẩm>, /kien-thuc/<bài>, /<trang>
 app.get(/^\/(?:[A-Za-z0-9%-]+(?:\/[A-Za-z0-9%-]+)?)?\/?$/, (req, res, next) => {
   try {
@@ -188,6 +194,13 @@ const saveProducts = (products) => writeJson(PRODUCTS_FILE, products);
 const getPosts = () => readJson(POSTS_FILE, []);
 const savePosts = (posts) => writeJson(POSTS_FILE, posts);
 const reviews = createReviews({ dataDir: DATA_DIR, readJson, writeJson });
+// Email tự động (xem emailer.js). Nhớ địa chỉ web thật từ lượt truy cập gần nhất để làm link trong email.
+let lastBaseUrl = '';
+const emailer = createEmailer({
+  dataDir: DATA_DIR, readJson, writeJson, getProducts, getPosts,
+  getSite: () => getSite(getProducts()), getSubs: () => reviews.getSubs(), addSub: (e) => reviews.addSub(e),
+  urls, baseUrlFallback: () => lastBaseUrl,
+});
 
 // Cài đặt web = nội dung mặc định (data/site.json trong code) + phần chủ shop đã sửa.
 // Mục nào chưa sửa thì lấy từ .env (tên shop, hotline, Zalo, phí ship).
@@ -309,6 +322,8 @@ app.post('/api/orders', (req, res) => {
   const phone = String(customer.phone || '').replace(/[\s.-]/g, '');
   const address = String(customer.address || '').trim();
   const note = String(customer.note || '').trim().slice(0, 500);
+  const email = String(customer.email || '').trim().toLowerCase().slice(0, 120);
+  if (email && !emailer.isEmail(email)) return res.status(400).json({ error: 'Email chưa đúng.' });
 
   if (name.length < 2) return res.status(400).json({ error: 'Vui lòng nhập họ tên.' });
   if (!/^(0|\+84)\d{9}$/.test(phone))
@@ -354,7 +369,7 @@ app.post('/api/orders', (req, res) => {
   const order = {
     code: newOrderCode(orders),
     createdAt: new Date().toISOString(),
-    customer: { name, phone, address, note },
+    customer: { name, phone, address, note, ...(email ? { email } : {}) },
     items: orderItems,
     subtotal,
     shippingFee,
@@ -374,6 +389,7 @@ app.post('/api/orders', (req, res) => {
 
   console.log(`🛒 Đơn mới ${order.code} - ${order.total.toLocaleString('vi-VN')}đ - ${paymentMethod}`);
   telegram.notify(createTelegram.newOrderText(order, `${seo.baseUrl(req)}/admin.html`));
+  emailer.onOrder(order, { email, cartToken: String(req.body.cartToken || ''), subscribe: Boolean(req.body.subscribe) });
   res.status(201).json({ code: order.code, total: order.total });
 });
 
@@ -793,6 +809,9 @@ reviews.routes(app, {
   onNewReview: (r, p) => telegram.notify(`⭐ <b>Đánh giá mới chờ duyệt</b>\n${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} – ${escHtml(r.name)}\n<i>${escHtml(p.name)}</i>\n${escHtml(r.text.slice(0, 300))}\n\nDuyệt trong trang quản lý → ⭐ Đánh giá & Email.`),
 });
 
+// ---------------- Email tự động (xem emailer.js) ----------------
+emailer.routes(app, { requireAdmin, sendError });
+
 app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), async (req, res) => {
   const m = String(req.body?.dataUrl || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
   if (!m) return res.status(400).json({ error: 'Chỉ nhận ảnh JPG, PNG hoặc WEBP.' });
@@ -920,5 +939,6 @@ app.listen(PORT, () => {
   if (!QR_ENABLED) console.log('ℹ️  Chưa điền BANK_ID / BANK_ACCOUNT_NO trong .env nên tạm tắt thanh toán QR.');
   if (!process.env.SEPAY_API_KEY) console.log('ℹ️  Chưa điền SEPAY_API_KEY nên chưa tự xác nhận chuyển khoản.');
   // Nén lại ảnh cũ (chạy nền, mỗi ảnh một lần)
+  emailer.start();
   setTimeout(() => images.optimizeExisting(UPLOAD_DIR).catch((e) => console.warn('[ảnh]', e.message)), 5000);
 });
