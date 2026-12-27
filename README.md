@@ -145,6 +145,8 @@ Cài SePay:
 
 Web tự đếm khách đang xem, lượt xem sản phẩm và bài viết (`luot-xem.js`, lưu ở `DATA_DIR/luot-xem.json`). Xem lại cùng trang trong 30 phút tính 1 lượt; bot và máy đã đăng nhập quản lý không tính. Không lưu thông tin cá nhân của khách.
 
+Nguồn khách (Google, AI, Facebook, TikTok…) nhận biết ở `trafficSource` trong `public/js/site-rules.js`. Muốn chắc chắn, gắn thêm vào link đăng bài: `?utm_source=tiktok` (hoặc `facebook`, `instagram`, `zalo`); link quảng cáo thêm `&utm_medium=paid`.
+
 ## Xem doanh thu trên điện thoại
 
 Mở `/admin.html#doanh-thu`, đăng nhập, chọn "Ghi nhớ 30 ngày", rồi thêm vào màn hình chính. Đổi `ADMIN_PASSWORD` thì mọi máy phải đăng nhập lại.

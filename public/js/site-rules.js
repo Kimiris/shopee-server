@@ -416,7 +416,61 @@
     return out ? out + (m[3] || '') : href;
   }
 
+  // ---------- Khách đến từ đâu ----------
+  const TRAFFIC_SOURCES = {
+    google: 'Google tìm kiếm', 'google-ads': 'Quảng cáo Google', 'tim-kiem-khac': 'Tìm kiếm khác (Bing, Cốc Cốc…)',
+    chatgpt: 'ChatGPT', gemini: 'Gemini', copilot: 'Copilot', perplexity: 'Perplexity', 'ai-khac': 'AI khác (Claude, Grok…)',
+    facebook: 'Facebook', 'facebook-ads': 'Quảng cáo Facebook, Instagram', instagram: 'Instagram', tiktok: 'TikTok', 'tiktok-ads': 'Quảng cáo TikTok',
+    zalo: 'Zalo', youtube: 'YouTube', threads: 'Threads', shopee: 'Shopee', email: 'Email', 'web-khac': 'Web khác', 'truc-tiep': 'Vào thẳng / không rõ',
+  };
+  // Theo tên miền của trang dẫn tới. Thứ tự quan trọng: gemini.google.com phải xét trước google.com
+  const SOURCE_HOSTS = [
+    [/(^|\.)(chatgpt\.com|chat\.openai\.com|openai\.com)$/, 'chatgpt'], [/(^|\.)(gemini|bard)\.google\.com$/, 'gemini'],
+    [/(^|\.)copilot\.(microsoft\.com|com)$/, 'copilot'], [/(^|\.)perplexity\.ai$/, 'perplexity'],
+    [/(^|\.)(claude\.ai|grok\.com|x\.ai|deepseek\.com|meta\.ai|mistral\.ai|you\.com|poe\.com)$/, 'ai-khac'],
+    [/^(mail\.google\.com|com\.google\.android\.gm|mail\.yahoo\.com|outlook\.(live|office)\.com)$/, 'email'],
+    [/(^|\.)(googleadservices\.com|doubleclick\.net|googlesyndication\.com)$/, 'google-ads'],
+    [/(^|\.)google\.[a-z.]{2,6}$|^com\.google\.android\.googlequicksearchbox$/, 'google'],
+    [/(^|\.)(bing\.com|coccoc\.com|duckduckgo\.com|yandex\.[a-z]+|baidu\.com|ecosia\.org|search\.brave\.com|search\.yahoo\.com)$/, 'tim-kiem-khac'],
+    [/(^|\.)instagram\.com$/, 'instagram'], [/(^|\.)threads\.(net|com)$/, 'threads'],
+    [/(^|\.)(facebook\.com|fb\.com|fb\.me|messenger\.com)$|^com\.facebook\./, 'facebook'],
+    [/(^|\.)tiktok\.com$/, 'tiktok'], [/(^|\.)(zalo\.me|zaloapp\.com)$/, 'zalo'], [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'],
+    [/(^|\.)(shopee\.vn|shp\.ee)$/, 'shopee'],
+  ];
+  // Tên trong link có gắn ?utm_source=…
+  const SOURCE_TAGS = [
+    [/chatgpt|openai/, 'chatgpt'], [/gemini|bard/, 'gemini'], [/copilot/, 'copilot'], [/perplexity/, 'perplexity'], [/claude|grok|deepseek/, 'ai-khac'],
+    [/^(ig|instagram)/, 'instagram'], [/threads/, 'threads'], [/^(fb|facebook|messenger|meta)/, 'facebook'], [/tiktok/, 'tiktok'], [/zalo/, 'zalo'],
+    [/youtube|^yt$/, 'youtube'], [/shopee/, 'shopee'], [/^google/, 'google'], [/bing|coccoc/, 'tim-kiem-khac'], [/email|mail|newsletter|brevo/, 'email'],
+  ];
+  // referrer: địa chỉ trang dẫn tới; search: phần ?… của link; ua: tên trình duyệt; host: tên miền của web mình
+  // Trả về khóa trong TRAFFIC_SOURCES, hoặc null nếu khách chỉ đang chuyển trang trong web
+  function trafficSource({ referrer = '', search = '', ua = '', host = '' }) {
+    const q = new URLSearchParams(search);
+    let from = '';
+    try { from = new URL(referrer).hostname.toLowerCase(); } catch { /* không có trang dẫn tới */ }
+    const bare = (h) => h.toLowerCase().replace(/:\d+$/, '').replace(/^www\./, '');
+    if (from && bare(from) === bare(host)) return null;
+    const pick = (list, text) => (list.find(([re]) => re.test(text)) || [])[1];
+    const tag = (q.get('utm_source') || '').trim().toLowerCase();
+    const paid = /^(cpc|ppc|cpm|paid|paid[-_ ]?social|paidsocial|ads?)$/i.test(q.get('utm_medium') || '');
+    if (q.has('gclid') || q.has('gbraid') || q.has('wbraid')) return 'google-ads';
+    let key = pick(SOURCE_TAGS, tag) || (from && pick(SOURCE_HOSTS, from));
+    if (!key && /email/i.test(q.get('utm_medium') || '')) key = 'email';
+    // Mở link trong ứng dụng thường không báo trang dẫn tới: nhận ra qua tên trình duyệt của ứng dụng
+    if (!key) key = /Instagram/.test(ua) ? 'instagram' : /FBAN|FBAV|FB_IAB/.test(ua) ? 'facebook' : /musical_ly|Bytedance|TikTok|trill_/i.test(ua) ? 'tiktok' : /Zalo/i.test(ua) ? 'zalo' : '';
+    if (!key && q.has('ttclid')) key = 'tiktok';
+    if (!key && q.has('fbclid')) key = 'facebook';
+    if (paid || (key === 'tiktok' && q.has('ttclid'))) {
+      if (key === 'google') return 'google-ads';
+      if (key === 'facebook' || key === 'instagram') return 'facebook-ads';
+      if (key === 'tiktok') return 'tiktok-ads';
+    }
+    return key || (from || tag ? 'web-khac' : 'truc-tiep');
+  }
+
   const api = {
+    TRAFFIC_SOURCES, trafficSource,
     slugify, mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, fillText, cleanSite, OLD_NAMES,
     cleanPost, postImages, postSummary, publishedPosts,
     SEO_TITLES, seoTitleOf,

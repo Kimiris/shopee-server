@@ -155,6 +155,7 @@
               cartToken: localStorage.getItem(GIO_KEY) || '',
               items: Cart.get(),
               paymentMethod: form.elements.pay.value,
+              nguon: orderSource(),
             }),
           });
           // Lưu mã đơn để khách tra cứu lại

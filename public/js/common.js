@@ -290,19 +290,30 @@ function productGallery(p) {
 // Đếm lượt xem cho chủ shop (máy chủ: luot-xem.js). Mã khách là số ngẫu nhiên, đổi mới mỗi ngày.
 // Máy đã đăng nhập trang quản lý thì không đếm.
 let viewGuest = '';
+let viewSource = ''; // nguồn đưa khách tới trong hôm nay
+// Nguồn đưa khách tới gần nhất trong 30 ngày, gửi kèm đơn hàng để biết kênh nào ra đơn
+function orderSource() {
+  try {
+    const x = JSON.parse(localStorage.getItem('nguon-khach') || 'null');
+    return x && Date.now() - x.luc < 30 * 864e5 ? x.nguon : 'truc-tiep';
+  } catch { return ''; }
+}
 function countView(viec, sp) {
   try {
     if (window.DEMO_MODE || localStorage.getItem('khong-dem-xem')) return;
     if (!viewGuest) {
       const ngay = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
       const old = JSON.parse(localStorage.getItem('ma-khach') || 'null');
+      const landed = trafficSource({ referrer: document.referrer, search: location.search, ua: navigator.userAgent, host: location.host });
+      if (landed && landed !== 'truc-tiep') localStorage.setItem('nguon-khach', JSON.stringify({ nguon: landed, luc: Date.now() }));
+      viewSource = (old?.ngay === ngay && old.nguon) || landed || 'truc-tiep';
       viewGuest = old?.ngay === ngay ? old.ma : Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
-      localStorage.setItem('ma-khach', JSON.stringify({ ngay, ma: viewGuest }));
+      localStorage.setItem('ma-khach', JSON.stringify({ ngay, ma: viewGuest, nguon: viewSource }));
     }
     let tu = '';
     if (viec === 'xem' && document.referrer) { const r = new URL(document.referrer); if (r.host === location.host) tu = r.pathname; }
     fetch('/api/xem', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ma: viewGuest, viec, duong: location.pathname, tu, sp }) }).catch(() => {});
+      body: JSON.stringify({ ma: viewGuest, viec, duong: location.pathname, tu, sp, nguon: viewSource }) }).catch(() => {});
   } catch { /* trình duyệt chặn lưu trữ: bỏ qua, không ảnh hưởng mua hàng */ }
 }
 function startCounting() {

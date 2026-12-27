@@ -138,7 +138,8 @@
                 el('tbody', {}, ...shown.map((o) =>
                   el('tr', {},
                     el('td', {}, el('a', { href: `/order.html?code=${o.code}`, target: '_blank', style: 'color:var(--blue);font-weight:700' }, o.code),
-                      el('div', { style: 'color:var(--muted);font-size:12px' }, new Date(o.createdAt).toLocaleString('vi-VN'))),
+                      el('div', { style: 'color:var(--muted);font-size:12px' }, new Date(o.createdAt).toLocaleString('vi-VN')),
+                      TRAFFIC_SOURCES[o.nguon] ? el('div', { style: 'color:var(--muted);font-size:12px' }, `Từ: ${TRAFFIC_SOURCES[o.nguon]}`) : ''),
                     el('td', {}, el('b', {}, o.customer.name), el('div', {}, el('a', { href: `tel:${o.customer.phone}` }, o.customer.phone)),
                       el('div', { style: 'color:var(--muted);font-size:13px;max-width:220px' }, o.customer.address),
                       o.customer.note ? el('div', { style: 'font-size:12px;color:var(--orange-dark)' }, '📝 ' + o.customer.note) : ''),

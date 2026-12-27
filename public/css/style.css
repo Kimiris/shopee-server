@@ -1071,3 +1071,11 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
   .products-table td:nth-child(5) { display: flex; align-items: center; gap: 8px; }
   .products-table td:nth-child(5)::before { content: 'Tồn'; font-size: 13px; color: var(--muted); }
 }
+
+/* Trang quản lý: khách đến từ đâu */
+.src-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.src-top { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.src-top b { color: var(--dark); white-space: nowrap; }
+.src-top small { font-weight: 400; }
+.src-track { height: 8px; margin: 6px 0 4px; }
+.src-track i { display: block; height: 100%; min-width: 4px; border-radius: 0 4px 4px 0; background: var(--paid); }

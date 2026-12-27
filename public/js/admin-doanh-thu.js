@@ -98,6 +98,7 @@ async function renderRevenue(main, { adminApi, openOrders }) {
       views ? el('div', { class: 'stats rev-3' },
         tile('Lượt khách', num(seen.khach)), tile('Lượt xem trang', num(seen.xem)),
         tile('Tỷ lệ mua', seen.khach ? `${((counted / seen.khach) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%` : '–')) : '',
+      views ? sourcePanel(seen, now.list) : '',
       views ? el('div', { class: 'rev-cols' },
         seenList('Sản phẩm được xem nhiều', topSeen('sp:').map((x) => [nameOf(names.sp, x.id, 'name'), `${num(x.v[1])} thêm giỏ · ${num(soldNow[x.id])} bán`, x.v[0]]), 'Chưa có lượt xem trong thời gian này.'),
         seenList('Bài viết được xem nhiều', topSeen('bv:').map((x) => [nameOf(names.bv, x.id, 'title'), `${num(x.v[2])} lượt sang sản phẩm`, x.v[0]]), 'Chưa có lượt xem trong thời gian này.')) : '',
@@ -110,7 +111,7 @@ async function renderRevenue(main, { adminApi, openOrders }) {
             el('span', {}, o.customer.name, el('small', {}, `${new Date(o.createdAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' })} · ${STATUS_LABEL[o.status]} · ${PAYMENT_LABEL[o.paymentStatus]}`)),
             el('b', {}, formatVND(o.total))))) : el('p', { class: 'muted' }, 'Chưa có đơn nào.'),
           el('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => openOrders('all') }, 'Xem tất cả đơn'))),
-      el('p', { class: 'muted rev-note' }, `Tính theo ngày đặt hàng, gồm phí ship, không tính đơn đã hủy${cancelled ? ` (${cancelled} đơn hủy trong kỳ này)` : ''}. Đơn COD chuyển sang "Đã thu" khi bạn đổi trạng thái thành Hoàn thành.${views ? ` Lượt khách đếm từ ${viewsSince(views)}, không tính máy của shop. Tỷ lệ mua = số đơn chia cho lượt khách.` : ''}`)));
+      el('p', { class: 'muted rev-note' }, `Tính theo ngày đặt hàng, gồm phí ship, không tính đơn đã hủy${cancelled ? ` (${cancelled} đơn hủy trong kỳ này)` : ''}. Đơn COD chuyển sang "Đã thu" khi bạn đổi trạng thái thành Hoàn thành.${views ? ` Lượt khách đếm từ ${viewsSince(views)}, không tính máy của shop. Tỷ lệ mua = số đơn chia cho lượt khách. Đơn được tính cho kênh gần nhất đưa khách tới trong 30 ngày.` : ''}`)));
   }
 
   function revenueChart(days, title, today) {

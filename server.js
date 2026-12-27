@@ -16,7 +16,7 @@ const createReviews = require('./reviews');
 const createEmailer = require('./emailer');
 const {
   mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, cleanSite, cleanPost, postImages, postSummary, publishedPosts,
-  urls, autoSlug, resolveRoute, legacyUrl,
+  TRAFFIC_SOURCES, urls, autoSlug, resolveRoute, legacyUrl,
 } = require('./public/js/site-rules.js');
 const fs = require('fs');
 const path = require('path');
@@ -381,6 +381,8 @@ app.post('/api/orders', (req, res) => {
     paymentStatus: 'chua_thanh_toan',
     status: 'moi',
     transactions: [],
+    // Kênh đưa khách tới (Google, Facebook…), chỉ hiện cho chủ shop
+    ...(Object.hasOwn(TRAFFIC_SOURCES, String(req.body.nguon)) ? { nguon: String(req.body.nguon) } : {}),
   };
 
   // 4. Trừ kho và lưu đơn
@@ -790,7 +792,7 @@ function viewTarget(p) {
   return { ten: x ? x.name || x.title : clean };
 }
 viewTarget.sanPham = (id) => (getProducts().some((x) => x.id === id) ? `sp:${id}` : null);
-require('./luot-xem')({ dataDir: DATA_DIR, readJson, resolve: viewTarget }).routes(app, { requireAdmin });
+require('./luot-xem')({ dataDir: DATA_DIR, readJson, resolve: viewTarget, sources: TRAFFIC_SOURCES }).routes(app, { requireAdmin });
 
 app.get(SITE_PATH, requireAdmin, (req, res) => res.json(getSite()));
 app.put(SITE_PATH, requireAdmin, express.json({ limit: '1mb' }), (req, res) => {

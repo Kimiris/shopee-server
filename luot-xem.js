@@ -2,6 +2,7 @@
 //  ĐẾM LƯỢT XEM (web tự đếm, không cần dịch vụ ngoài)
 //  - Khách đang xem, lượt khách / lượt xem mỗi ngày
 //  - Từng sản phẩm: lượt xem, lượt thêm giỏ. Từng bài viết: lượt xem, lượt bấm sang sản phẩm
+//  - Khách đến từ đâu: Google, AI, Facebook, TikTok… (mỗi khách tính nguồn đầu tiên trong ngày)
 //  Không lưu tên, số điện thoại hay địa chỉ IP: mỗi trình duyệt có một mã ngẫu nhiên, đổi mới mỗi ngày.
 //  Lưu ở DATA_DIR/luot-xem.json, chi tiết từng ngày giữ 400 ngày.
 // =============================================================
@@ -14,7 +15,7 @@ const REPEAT_MS = 30 * 60e3; // cùng khách xem lại cùng trang trong 30 phú
 const KEEP_DAYS = 400;
 const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10); // ngày theo giờ Việt Nam
 
-module.exports = function createViews({ dataDir, readJson, resolve }) {
+module.exports = function createViews({ dataDir, readJson, resolve, sources }) {
   const FILE = path.join(dataDir, 'luot-xem.json');
   const db = { tu: today(), luc: new Date().toISOString(), ngay: {}, tong: {}, khach: { ngay: '', ma: [] }, ...readJson(FILE, {}) };
   let guests = new Set(db.khach.ngay === today() ? db.khach.ma : []);
@@ -76,7 +77,7 @@ module.exports = function createViews({ dataDir, readJson, resolve }) {
     app.post('/api/xem', (req, res) => {
       res.status(204).end();
       try {
-        const { ma, viec, duong, tu, sp } = req.body || {};
+        const { ma, viec, duong, tu, sp, nguon } = req.body || {};
         if (BOT.test(req.get('user-agent') || 'bot') || limited(req.ip)) return;
         if (!/^[a-z0-9]{10,24}$/.test(ma) || typeof duong !== 'string' || !/^\/[\w%.\/-]{0,150}$/.test(duong)) return;
         if (seen.size > 100000 || online.size > 20000) return;
@@ -88,7 +89,10 @@ module.exports = function createViews({ dataDir, readJson, resolve }) {
         online.set(ma, { at: Date.now(), duong, ten: here.ten });
 
         const d = day();
-        if (!guests.has(ma)) { guests.add(ma); d.khach++; dirty = true; }
+        if (!guests.has(ma)) { 
+          guests.add(ma); d.khach++; dirty = true;
+          if (Object.hasOwn(sources, String(nguon))) { d.nguon = d.nguon || {}; d.nguon[nguon] = (d.nguon[nguon] || 0) + 1; }
+        }
         if (viec === 'gio') {
           for (const id of (Array.isArray(sp) ? sp : []).slice(0, 5)) {
             const p = resolve.sanPham(id);
