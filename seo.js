@@ -237,6 +237,12 @@ function pageMeta(file, req, ctx) {
           { '@type': 'ListItem', position: cat ? 3 : 2, name: p.name, item: m.url },
         ],
       });
+      // Video trong dãy ảnh → VideoObject để Google biết trang có video
+      if (p.video) m.jsonld.push({
+        '@context': 'https://schema.org', '@type': 'VideoObject', name: p.name,
+        description: plain(p.description, 500) || p.name, thumbnailUrl: [absUrl(base, p.video.poster)],
+        uploadDate: p.video.at, duration: `PT${p.video.seconds}S`, contentUrl: absUrl(base, p.video.src),
+      });
       // Câu hỏi thường gặp → FAQPage (Google, ChatGPT, Gemini đọc được dạng hỏi–đáp)
       if ((p.faq || []).length) m.jsonld.push({
         '@context': 'https://schema.org', '@type': 'FAQPage',

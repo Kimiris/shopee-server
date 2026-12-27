@@ -11,6 +11,7 @@ const { checkVariant, checkStock, applyStock, cleanVariants, colorImages } = req
 const seo = require('./seo');
 const createTelegram = require('./telegram');
 const images = require('./images');
+const videos = require('./video');
 const createReviews = require('./reviews');
 const createEmailer = require('./emailer');
 const {
@@ -578,7 +579,7 @@ const imagesOf = (p) => [...(p.images && p.images.length ? p.images : p.image ? 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // Kiểm tra và làm sạch dữ liệu sản phẩm gửi lên từ trang quản lý
-function cleanProduct(body) {
+function cleanProduct(body, was) {
   const err = (msg) => { throw Object.assign(new Error(msg), { status: 400 }); };
   const int = (v, label, min = 0) => {
     const n = Number(v);
@@ -631,12 +632,15 @@ function cleanProduct(body) {
     product.image = images[0];
     product.images = images;
   }
+  // Video sản phẩm (xem video.js): nằm thứ 2 trong dãy ảnh ở trang sản phẩm
+  const video = videos.cleanVideo(body.video, { uploadDir: UPLOAD_DIR, isImage: (x) => IMAGE_PATH.test(x), was: was && was.video });
+  if (video) product.video = video;
   return product;
 }
 
 // Ảnh đang được dùng: ảnh sản phẩm + logo, banner, ảnh danh mục, ảnh trong các trang
 const usedImages = (products) => new Set([
-  ...products.flatMap(imagesOf), ...siteImages(getSite(products)), ...getPosts().flatMap(postImages),
+  ...products.flatMap(imagesOf), ...products.flatMap(videos.videoFiles), ...siteImages(getSite(products)), ...getPosts().flatMap(postImages),
   ...reviews.getReviews().flatMap((r) => r.images || []),
 ]);
 
@@ -644,7 +648,7 @@ const usedImages = (products) => new Set([
 function removeUnusedImages(images, products) {
   const used = usedImages(products);
   for (const image of images) {
-    if (!IMAGE_PATH.test(image) || used.has(image)) continue;
+    if (!(IMAGE_PATH.test(image) || videos.VIDEO_PATH.test(image)) || used.has(image)) continue;
     fs.rm(path.join(UPLOAD_DIR, path.basename(image)), { force: true }, () => {});
   }
 }
@@ -657,7 +661,7 @@ function sweepOrphanImages() {
   const used = new Set([...usedImages(getProducts())].map((x) => path.basename(x)));
   const cutoff = Date.now() - 60 * 60 * 1000;
   for (const f of files) {
-    if (used.has(f) || !/^[a-f0-9]{16}\.(jpg|png|webp)$/.test(f)) continue;
+    if (used.has(f) || !/^[a-f0-9]{16}\.(jpg|png|webp|mp4)$/.test(f)) continue;
     const full = path.join(UPLOAD_DIR, f);
     try { if (fs.statSync(full).mtimeMs < cutoff) fs.rmSync(full, { force: true }); } catch {}
   }
@@ -700,8 +704,8 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
     const products = getProducts();
     const i = products.findIndex((p) => p.id === req.params.id);
     if (i < 0) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
-    const oldImages = imagesOf(products[i]);
-    const data = cleanProduct(req.body || {});
+    const oldImages = [...imagesOf(products[i]), ...videos.videoFiles(products[i])];
+    const data = cleanProduct(req.body || {}, products[i]);
     const was = products[i];
     // Giữ ngày bắt đầu "Mới" nếu nhãn vẫn còn hiệu lực; bật lại thì tính lại 30 ngày từ hôm nay
     const newSince = data.isNew ? (stillNew(was) && was.newSince) || new Date().toISOString() : undefined;
@@ -737,7 +741,7 @@ app.delete('/api/admin/products/:id', requireAdmin, (req, res) => {
   if (!p) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
   const rest = products.filter((x) => x !== p);
   saveProducts(rest);
-  removeUnusedImages(imagesOf(p), rest);
+  removeUnusedImages([...imagesOf(p), ...videos.videoFiles(p)], rest);
   console.log(`🗑️  Xóa sản phẩm ${p.id}`);
   res.json({ ok: true });
 });
@@ -813,6 +817,9 @@ reviews.routes(app, {
   onImagesRemoved: (imgs) => removeUnusedImages(imgs, getProducts()),
   onNewReview: (r, p) => telegram.notify(`⭐ <b>Đánh giá mới chờ duyệt</b>\n${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} – ${escHtml(r.name)}\n<i>${escHtml(p.name)}</i>\n${escHtml(r.text.slice(0, 300))}${r.images && r.images.length ? `\n📷 Kèm ${r.images.length} ảnh` : ''}\n\nDuyệt trong trang quản lý → ⭐ Đánh giá & Email.`),
 });
+
+// ---- Video sản phẩm (xem video.js) ----
+videos.routes(app, { requireAdmin, uploadDir: UPLOAD_DIR });
 
 // ---------------- Email tự động (xem emailer.js) ----------------
 emailer.routes(app, { requireAdmin, sendError });

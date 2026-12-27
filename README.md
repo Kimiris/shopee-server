@@ -58,6 +58,11 @@ Vào **`/admin.html`** → đăng nhập → tab **🏷️ Sản phẩm**:
 Sản phẩm lưu ở `DATA_DIR/products.json`, ảnh ở `DATA_DIR/uploads/` (trên Railway là ổ đĩa `/data`).
 File `data/products.json` trong code chỉ là dữ liệu mẫu cho lần chạy đầu tiên.
 
+## Video sản phẩm
+
+Mỗi sản phẩm 1 video, nằm thứ 2 trong dãy ảnh. Thêm ở trang quản lý → Sản phẩm → Sửa → 🎬 Thêm video (tối đa 60 giây, 95MB).
+`video.js` tự nén về 720p bằng `ffmpeg-static` và lấy ảnh bìa. Khách bấm ▶ mới tải video. Ổ đĩa còn dưới 200MB thì ngừng nhận video.
+
 ## Tự sửa logo, chữ và các trang thông tin
 
 Vào **`/admin.html`** → tab **⚙️ Cài đặt web**. Sửa xong bấm **Lưu thay đổi** (thanh dưới cùng).
