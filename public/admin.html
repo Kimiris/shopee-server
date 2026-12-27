@@ -31,6 +31,7 @@
   <script src="/js/admin-site.js"></script>
   <script src="/js/admin-blog.js"></script>
   <script src="/js/admin-reviews.js"></script>
+  <script src="/js/admin-video.js"></script>
   <script>
     // Mật khẩu chỉ lưu tạm trong tab này, đóng tab là phải nhập lại
     const KEY = 'admin-pass';
@@ -310,6 +311,7 @@
       const fileInput = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
       const drop = el('div', { class: 'img-drop', tabindex: 0, role: 'button', 'aria-label': 'Chọn ảnh sản phẩm' });
       const thumbs = el('div', { class: 'ithumbs' });
+      const videoField = productVideoField(d, { adminApi, getPassword: () => session.get() });
       let uploading = 0;      // ảnh sản phẩm đang tải lên
       let colorUploading = 0; // ảnh màu đang tải lên
 
@@ -545,6 +547,7 @@
           e.preventDefault();
           errBox.hidden = true;
           if (uploading || colorUploading) { errBox.textContent = 'Đợi ảnh tải lên xong đã nhé.'; errBox.hidden = false; return; }
+          if (videoField.busy()) { errBox.textContent = 'Đợi video tải và nén xong đã nhé.'; errBox.hidden = false; return; }
           const body = {
             ...d,
             price: Number(d.price),
@@ -583,6 +586,7 @@
           el('div', {},
             drop, fileInput,
             thumbs,
+            videoField.node,
             el('p', { style: 'font-size:12px;color:var(--muted)' }, `Tối đa ${MAX_IMAGES} ảnh, ảnh vuông đẹp nhất. Ảnh đầu tiên là ảnh chính, hiện ở danh sách sản phẩm.`),
             el('div', { class: 'two' },
               field('Biểu tượng', emojiInput, 'Dùng khi chưa có ảnh'),

@@ -226,21 +226,47 @@ function productGallery(p) {
   };
   if (mainImg) { mainImg.loading = 'eager'; setMain(p.image || imgs[0], 0); }
   frame.showImage = () => {};
-  if (imgs.length < 2) return frame;
+  // Các ô trong dãy: ảnh, và video (nếu có) đứng thứ 2
+  const slides = imgs.map((src) => ({ src }));
+  if (p.video) slides.splice(Math.min(1, slides.length), 0, { video: p.video });
+  if (slides.length < 2 && !p.video) return frame;
   let cur = 0;
+  let player = null; // khung video đang hiện
   const count = el('span', { class: 'gallery-count' });
-  const strip = el('div', { class: 'gallery-thumbs' }, ...imgs.map((src, i) =>
-    el('button', { type: 'button', 'aria-label': `Xem ảnh ${i + 1}`, onclick: () => show(i) },
-      el('img', { src: imgSrc(src, 200), alt: `${p.name} – ảnh ${i + 1}`, loading: 'lazy' }))));
+  const label = (s, i) => (s.video ? 'Xem video' : `Xem ảnh ${i + 1}`);
+  const strip = el('div', { class: 'gallery-thumbs' }, ...slides.map((s, i) => {
+    const src = s.video ? s.video.poster : s.src;
+    return el('button', { type: 'button', class: s.video ? 'is-video' : '', 'aria-label': label(s, i), onclick: () => show(i) },
+      el('img', { src: imgSrc(src, 200), alt: s.video ? `Video ${p.name}` : `${p.name} – ảnh ${i + 1}`, loading: 'lazy' }));
+  }));
+  // Video chỉ bắt đầu tải khi khách bấm ▶; chuyển sang ảnh khác thì dừng
+  function videoSlide(v) {
+    const box = el('div', { class: 'gallery-video' });
+    box.append(el('button', { type: 'button', class: 'video-play', 'aria-label': `Phát video ${p.name}`, onclick: () => {
+      const node = el('video', { src: v.src, poster: imgSrc(v.poster, 800), controls: true, playsinline: true });
+      box.replaceChildren(node);
+      node.play().catch(() => { /* trình duyệt chặn tự phát: khách bấm nút phát của video */ });
+    } }, el('img', { src: imgSrc(v.poster, 800), alt: `Video ${p.name}` }), el('span', { 'aria-hidden': 'true' })));
+    return box;
+  }
   function show(i) {
-    cur = (i + imgs.length) % imgs.length;
-    setMain(imgs[cur], cur);
-    count.textContent = `${cur + 1}/${imgs.length}`;
+    cur = (i + slides.length) % slides.length;
+    const s = slides[cur];
+    if (player) { player.querySelector('video')?.pause(); player.remove(); player = null; }
+    if (s.video) frame.append((player = videoSlide(s.video)));
+    else setMain(s.src, imgs.indexOf(s.src));
+    count.textContent = `${cur + 1}/${slides.length}`;
     [...strip.children].forEach((b, j) => b.classList.toggle('active', j === cur));
-    strip.children[cur].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // Chỉ cuộn hàng ảnh nhỏ, không kéo cả trang
+    const b = strip.children[cur];
+    strip.scrollLeft = Math.max(0, b.offsetLeft - strip.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2);
   }
   let startX = null;
-  frame.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+  frame.addEventListener('touchstart', (e) => {
+    // Đang kéo thanh thời gian của video thì không tính là vuốt sang ảnh khác
+    const onBar = e.target.tagName === 'VIDEO' && e.touches[0].clientY > e.target.getBoundingClientRect().bottom - 70;
+    startX = onBar ? null : e.touches[0].clientX;
+  }, { passive: true });
   frame.addEventListener('touchend', (e) => {
     if (startX == null) return;
     const dx = e.changedTouches[0].clientX - startX;
@@ -252,7 +278,7 @@ function productGallery(p) {
     el('button', { type: 'button', class: 'gallery-nav next', 'aria-label': 'Ảnh sau', onclick: () => show(cur + 1) }, '›'),
     count);
   const wrap = el('div', { class: 'pdp-media' }, frame, strip);
-  wrap.showImage = (src) => { const i = imgs.indexOf(src); if (i >= 0) show(i); };
+  wrap.showImage = (src) => { const i = slides.findIndex((s) => s.src === src); if (i >= 0) show(i); };
   show(0);
   return wrap;
 }
