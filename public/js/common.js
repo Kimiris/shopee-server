@@ -287,10 +287,35 @@ function productGallery(p) {
 // Gửi sự kiện về Google Analytics / Google Ads, Meta Pixel, TikTok Pixel (nếu đã gắn mã
 // trong Cài đặt web → SEO & Quảng cáo). Chưa gắn mã thì không làm gì.
 // items: [{ id, name, price, qty }]
+// Đếm lượt xem cho chủ shop (máy chủ: luot-xem.js). Mã khách là số ngẫu nhiên, đổi mới mỗi ngày.
+// Máy đã đăng nhập trang quản lý thì không đếm.
+let viewGuest = '';
+function countView(viec, sp) {
+  try {
+    if (window.DEMO_MODE || localStorage.getItem('khong-dem-xem')) return;
+    if (!viewGuest) {
+      const ngay = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+      const old = JSON.parse(localStorage.getItem('ma-khach') || 'null');
+      viewGuest = old?.ngay === ngay ? old.ma : Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('ma-khach', JSON.stringify({ ngay, ma: viewGuest }));
+    }
+    let tu = '';
+    if (viec === 'xem' && document.referrer) { const r = new URL(document.referrer); if (r.host === location.host) tu = r.pathname; }
+    fetch('/api/xem', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ma: viewGuest, viec, duong: location.pathname, tu, sp }) }).catch(() => {});
+  } catch { /* trình duyệt chặn lưu trữ: bỏ qua, không ảnh hưởng mua hàng */ }
+}
+function startCounting() {
+  countView('xem');
+  setInterval(() => { if (!document.hidden) countView('con'); }, 25000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) countView('con'); });
+}
+
 function track(event, { items = [], value, orderCode } = {}) {
   try {
     const total = value != null ? value : items.reduce((a, i) => a + i.price * (i.qty || 1), 0);
     const ids = items.map((i) => i.id);
+    if (event === 'add') countView('gio', ids);
     const qty = items.reduce((a, i) => a + (i.qty || 1), 0);
     const names = { view: ['view_item', 'ViewContent', 'ViewContent'], add: ['add_to_cart', 'AddToCart', 'AddToCart'],
       checkout: ['begin_checkout', 'InitiateCheckout', 'InitiateCheckout'], purchase: ['purchase', 'Purchase', 'CompletePayment'] }[event];
@@ -702,6 +727,7 @@ async function startPage({ needProducts = true } = {}) {
   renderHeader();
   renderFooter();
   renderDrawer();
+  startCounting();
 }
 
 // ---------- Ảnh bìa động (khi chưa có ảnh banner) & nền mờ 3 thẻ bộ môn ----------

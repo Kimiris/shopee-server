@@ -767,6 +767,31 @@ const IMAGE_TYPES = {
   webp: { ext: 'webp', check: (b) => b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' },
 };
 // ---- Cài đặt web ----
+// ---- Đếm lượt xem (xem luot-xem.js) ----
+const PLAIN_PAGES = { '/': 'Trang chủ', '/san-pham': 'Tất cả sản phẩm', '/kien-thuc': 'Danh sách bài viết', '/checkout.html': 'Đang thanh toán', '/order.html': 'Xem đơn hàng', '/tra-cuu.html': 'Tra cứu đơn hàng' };
+// Địa chỉ trang → { ten: tên hiện cho chủ shop, khoa: mục cần đếm (sp:<mã sản phẩm>, bv:<mã bài>) }
+function viewTarget(p) {
+  const clean = p.length > 1 ? p.replace(/\/+$/, '') : p;
+  if (PLAIN_PAGES[clean]) return { ten: PLAIN_PAGES[clean] };
+  const data = urlData({ products: getProducts(), site: getSite() });
+  let r = resolveRoute(clean, data);
+  if (r?.redirect) r = resolveRoute(r.redirect.split('?')[0], data);
+  if (!r?.file) return null;
+  const q = r.params || {};
+  if (r.file === 'product.html') {
+    const x = data.products.find((i) => i.id === q.id);
+    return x ? { ten: x.name, khoa: `sp:${x.id}` } : null;
+  }
+  if (r.file === 'bai-viet.html') {
+    const x = getPosts().find((i) => i.slug === q.p && i.published);
+    return x ? { ten: `Bài viết: ${x.title}`, khoa: `bv:${x.id}` } : null;
+  }
+  const x = q.cat ? data.categories.find((i) => i.id === q.cat) : q.act ? data.lines.find((i) => i.id === q.act) : data.pages.find((i) => i.slug === q.p);
+  return { ten: x ? x.name || x.title : clean };
+}
+viewTarget.sanPham = (id) => (getProducts().some((x) => x.id === id) ? `sp:${id}` : null);
+require('./luot-xem')({ dataDir: DATA_DIR, readJson, resolve: viewTarget }).routes(app, { requireAdmin });
+
 app.get(SITE_PATH, requireAdmin, (req, res) => res.json(getSite()));
 app.put(SITE_PATH, requireAdmin, express.json({ limit: '1mb' }), (req, res) => {
   try {

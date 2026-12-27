@@ -39,6 +39,7 @@
   <script src="/js/admin-reviews.js"></script>
   <script src="/js/admin-video.js"></script>
   <script src="/js/admin-doanh-thu.js"></script>
+  <script src="/js/admin-luot-xem.js"></script>
   <script>
     // Mật khẩu chỉ lưu tạm trong tab này, đóng tab là phải nhập lại.
     // Chọn "Ghi nhớ" thì máy giữ một mã đăng nhập có hạn 30 ngày (không phải mật khẩu).
@@ -161,6 +162,8 @@
     let products = [];
     let prodSearch = '';
     let prodCat = '';
+    let prodSort = '';
+    let prodStats = null; // lượt xem, thêm giỏ, đã bán trong 30 ngày
 
     const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
     const catName = (id) => (CATEGORIES.find((c) => c.id === id) || { name: id }).name;
@@ -225,9 +228,13 @@
       function drawTable() {
         const list = products.filter((p) =>
           (!prodCat || p.category === prodCat) && (!prodSearch || plain(p.name).includes(plain(prodSearch))));
+        const st = (p) => prodStats?.of(p.id) || { xem: 0, gio: 0, ban: 0, tong: 0 };
+        if (prodSort === 'xem') list.sort((a, b) => st(b).xem - st(a).xem);
+        if (prodSort === 'ban') list.sort((a, b) => st(b).ban - st(a).ban || st(b).xem - st(a).xem);
+        if (prodSort === 'e') list.sort((a, b) => (st(a).ban > 0) - (st(b).ban > 0) || st(b).xem - st(a).xem);
         tableBox.replaceChildren(
           list.length
-            ? el('table', { class: 'admin-table' },
+            ? el('table', { class: 'admin-table products-table' },
                 el('thead', {}, el('tr', {}, ...['Sản phẩm', 'Danh mục', 'Giá', 'Phân loại', 'Tồn kho', ''].map((h) => el('th', {}, h)))),
                 el('tbody', {}, ...list.map((p) =>
                   el('tr', {},
@@ -239,6 +246,8 @@
                           p.isNew ? el('span', { class: 'tag' }, 'Mới') : '',
                           p.bestseller ? el('span', { class: 'tag tag-hot' }, 'Bán chạy') : '',
                           discountPercent(p) ? el('span', { class: 'tag tag-sale' }, `-${discountPercent(p)}%`) : ''),
+                        prodStats ? el('div', { class: 'view-line', title: `Trong 30 ngày qua. Tổng từ trước đến nay: ${num(st(p).tong)} lượt xem` },
+                          el('b', {}, `👁 ${num(st(p).xem)} xem`), ` · ${num(st(p).gio)} thêm giỏ · ${num(st(p).ban)} bán`) : '',
                       ))),
                     el('td', {}, catName(p.category)),
                     el('td', {}, el('b', { style: 'color:var(--orange)' }, formatVND(p.price)),
@@ -271,11 +280,14 @@
             el('button', { class: 'chip' + (!prodCat ? ' active' : ''), onclick: () => { prodCat = ''; renderProducts(); } }, 'Tất cả'),
             ...CATEGORIES.map((c) => el('button', { class: 'chip' + (prodCat === c.id ? ' active' : ''), onclick: () => { prodCat = c.id; renderProducts(); } }, c.name))),
           el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
+            prodStats ? el('select', { class: 'sort-select', 'aria-label': 'Sắp xếp', onchange: (e) => { prodSort = e.target.value; drawTable(); } },
+              ...[['', 'Thứ tự thường'], ['xem', 'Xem nhiều nhất'], ['ban', 'Bán nhiều nhất'], ['e', 'Xem nhiều, chưa bán được']].map(([v, t]) => el('option', { value: v, selected: v === prodSort }, t))) : '',
             search,
             el('button', { class: 'btn btn-primary', onclick: () => openEditor(null) }, '+ Thêm sản phẩm'))
         ),
         tableBox
       );
+      if (prodStats) main.append(el('p', { class: 'muted', style: 'font-size:13px' }, `Lượt xem, thêm giỏ và bán tính trong 30 ngày qua. Lượt xem bắt đầu đếm từ ${prodStats.tu}, không tính máy của shop.`));
       drawTable();
     }
 
@@ -653,7 +665,14 @@
 
     async function loadProducts() {
       try {
-        products = await api('/api/products');
+        const [list, views, orders] = await Promise.all([api('/api/products'), loadViews(adminApi), adminApi('/api/admin/orders').catch(() => [])]);
+        products = list;
+        const now = vnDay(Date.now());
+        const seen = sumViews(views, now - 29, now).muc, sold = soldByProduct(orders, now - 29, now);
+        prodStats = views && { tu: viewsSince(views), of: (id) => {
+          const m = seen[`sp:${id}`] || [0, 0]; return { xem: m[0], gio: m[1], ban: sold[id] || 0, tong: views.tong[`sp:${id}`]?.[0] || 0 };
+        } };
+        if (tab !== 'products') return;
         renderProducts();
       } catch (e) { toast(e.message); }
     }
@@ -686,6 +705,7 @@
       try {
         const orders = await adminApi('/api/admin/orders');
         logoutBtn.hidden = false;
+        try { localStorage.setItem('khong-dem-xem', '1'); } catch {} // máy của shop: không tính vào lượt xem
         tabsNav.hidden = false;
         // Danh mục, dòng sản phẩm... lấy từ Cài đặt web
         try { CONFIG = await api('/api/config'); applySite(CONFIG.site); } catch {}

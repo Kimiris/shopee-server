@@ -1040,3 +1040,34 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
   .orders-table td:nth-child(6) { align-self: end; }
   .orders-table select { width: 100%; padding: 10px 8px; font-size: 16px; }
 }
+
+/* ---------- Trang quản lý: lượt xem ---------- */
+.view-line { margin-top: 5px; font-size: 13px; color: var(--muted); }
+.view-line b { color: var(--dark); }
+.sort-select { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-size: 14px; max-width: 100%; }
+.live-now { display: flex; align-items: center; gap: 28px; }
+.live-now b { display: block; font-size: 22px; color: var(--dark); }
+.live-dot { width: 12px; height: 12px; border-radius: 50%; background: #b9bdc3; flex: none; margin-right: -14px; }
+.live-dot.on { background: #1b9e4b; box-shadow: 0 0 0 5px rgba(27, 158, 75, .18); }
+.live-pages { list-style: none; margin: 14px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: 14px; }
+.live-pages li { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; }
+.rev .rev-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .live-now { gap: 16px; justify-content: space-between; }
+  .live-dot { margin-right: -6px; }
+  .live-now b { font-size: 19px; }
+  .rev .rev-3 .stat { padding: 12px 10px; }
+}
+
+/* Danh sách sản phẩm trên điện thoại: mỗi sản phẩm một thẻ */
+@media (max-width: 760px) {
+  .products-table, .products-table tbody { display: block; }
+  .products-table thead, .products-table td:nth-child(2) { display: none; }
+  .products-table tr { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 16px; border-bottom: 8px solid var(--sand); }
+  .products-table td { padding: 0; border: 0; min-width: 0; }
+  .products-table td:nth-child(1), .products-table td:nth-child(4), .products-table td:nth-child(6) { grid-column: 1 / -1; }
+  .products-table td:nth-child(4) { max-width: none !important; order: 1; }
+  .products-table td:nth-child(6) { order: 2; }
+  .products-table td:nth-child(5) { display: flex; align-items: center; gap: 8px; }
+  .products-table td:nth-child(5)::before { content: 'Tồn'; font-size: 13px; color: var(--muted); }
+}

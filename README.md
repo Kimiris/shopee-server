@@ -141,6 +141,10 @@ Cài SePay:
 > npm run gia-lap-thanh-toan DHxxxxxxxx
 > ```
 
+## Lượt xem
+
+Web tự đếm khách đang xem, lượt xem sản phẩm và bài viết (`luot-xem.js`, lưu ở `DATA_DIR/luot-xem.json`). Xem lại cùng trang trong 30 phút tính 1 lượt; bot và máy đã đăng nhập quản lý không tính. Không lưu thông tin cá nhân của khách.
+
 ## Xem doanh thu trên điện thoại
 
 Mở `/admin.html#doanh-thu`, đăng nhập, chọn "Ghi nhớ 30 ngày", rồi thêm vào màn hình chính. Đổi `ADMIN_PASSWORD` thì mọi máy phải đăng nhập lại.

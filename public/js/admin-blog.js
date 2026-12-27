@@ -4,6 +4,7 @@
 // =============================================================
 
 let blogDirty = false;
+let blogSort = '';
 let blogEditing = null; // id bài đang mở (null = danh sách)
 window.addEventListener('beforeunload', (e) => {
   if (blogDirty) { e.preventDefault(); e.returnValue = ''; }
@@ -44,9 +45,9 @@ function seoChecks(d) {
 async function renderBlogAdmin(main, deps) {
   const { adminApi, uploadImage } = deps;
   main.replaceChildren(el('div', { class: 'empty' }, 'Đang tải…'));
-  let posts, products;
+  let posts, products, views;
   try {
-    [posts, products] = await Promise.all([adminApi('/api/admin/posts'), api('/api/products')]);
+    [posts, products, views] = await Promise.all([adminApi('/api/admin/posts'), api('/api/products'), loadViews(adminApi)]);
   } catch (e) { main.replaceChildren(el('div', { class: 'error' }, e.message)); return; }
 
   const open = (id) => { blogEditing = id; renderBlogAdmin(main, deps); };
@@ -58,11 +59,17 @@ async function renderBlogAdmin(main, deps) {
 
   // ---------- Danh sách bài ----------
   const drafts = posts.filter((p) => !p.published).length;
+  const nowDay = vnDay(Date.now());
+  const seen = sumViews(views, nowDay - 29, nowDay).muc;
+  const viewsOf = (p) => seen[`bv:${p.id}`] || [0, 0, 0];
+  if (blogSort) posts = posts.slice().sort((a, b) => viewsOf(b)[0] - viewsOf(a)[0]);
   main.replaceChildren(
     el('div', { class: 'admin-bar' },
       el('div', {}, el('h2', { style: 'margin:0' }, 'Blog'),
         el('small', { class: 'muted' }, `${posts.length - drafts} bài đã đăng · ${drafts} bản nháp`)),
       el('div', { style: 'flex:1' }),
+      views ? el('select', { class: 'sort-select', 'aria-label': 'Sắp xếp', onchange: (e) => { blogSort = e.target.value; renderBlogAdmin(main, deps); } },
+        ...[['', 'Thứ tự thường'], ['xem', 'Xem nhiều nhất']].map(([v, t]) => el('option', { value: v, selected: v === blogSort }, t))) : '',
       el('button', { class: 'btn btn-primary', onclick: () => open('new') }, '+ Viết bài mới')),
     drafts ? el('div', { class: 'rich-note', style: 'margin-bottom:14px' },
       'Bài ở trạng thái "Nháp" chưa hiện trên web. Các bài mẫu đang là bản nháp: hãy đọc lại, gắn sản phẩm thật của shop rồi bấm "Đăng bài".') : '',
@@ -75,7 +82,9 @@ async function renderBlogAdmin(main, deps) {
           el('small', {}, [
             p.published ? `Đăng ${formatDate(p.publishedAt)}` : 'Chưa đăng',
             p.topic, `${wordCount(p.content)} chữ`, `${(p.products || []).length} sản phẩm`,
-          ].filter(Boolean).join(' · '))),
+          ].filter(Boolean).join(' · ')),
+          views && p.published ? el('div', { class: 'view-line' }, el('b', {}, `👁 ${num(viewsOf(p)[0])} xem`),
+            ` 30 ngày · ${num(viewsOf(p)[2])} lượt sang sản phẩm · tổng ${num(views.tong[`bv:${p.id}`]?.[0])} xem`) : ''),
         el('span', { class: 'badge ' + (p.published ? 'ok' : 'draft') }, p.published ? 'Đã đăng' : 'Nháp'),
         el('span', { class: 'seo-score ' + (sc >= 80 ? 'good' : sc >= 50 ? 'mid' : 'low'), title: 'Điểm SEO' }, `SEO ${sc}`),
         el('div', { class: 'post-admin-actions' },

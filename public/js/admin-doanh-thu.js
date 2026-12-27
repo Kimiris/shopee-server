@@ -34,11 +34,14 @@ let revenueTimer;
 async function renderRevenue(main, { adminApi, openOrders }) {
   clearInterval(revenueTimer);
   if (!main.querySelector('.rev')) main.replaceChildren(el('p', { class: 'muted' }, 'Đang tải…'));
-  let orders;
+  let orders, views;
   try {
-    orders = await adminApi('/api/admin/orders');
+    [orders, views] = await Promise.all([adminApi('/api/admin/orders'), loadViews(adminApi)]);
   } catch (e) { main.replaceChildren(el('div', { class: 'error' }, e.message)); return; }
+  const names = { sp: [], bv: [] };
+  if (views) [names.sp, names.bv] = await Promise.all([api('/api/products').catch(() => []), adminApi('/api/admin/posts').catch(() => [])]);
   let picked = null;
+  const live = views && liveCard(adminApi, views);
 
   function draw() {
     const today = vnDay(Date.now());
@@ -65,7 +68,17 @@ async function renderRevenue(main, { adminApi, openOrders }) {
     const toPack = orders.filter((o) => o.status === 'dang_chuan_bi').length;
     const tile = (label, value) => el('div', { class: 'stat' }, el('small', {}, label), el('b', {}, value));
 
+    // Khách và lượt xem. Tỷ lệ mua chỉ tính đơn đặt từ lúc bắt đầu đếm khách
+    const seen = sumViews(views, r.from, r.to);
+    const counted = views ? now.list.filter((o) => o.createdAt >= views.luc).length : 0;
+    const soldNow = soldByProduct(orders, r.from, r.to);
+    const topSeen = (kind) => Object.entries(seen.muc).filter(([k, v]) => k.startsWith(kind) && v[0]).map(([k, v]) => ({ id: k.slice(3), v })).sort((a, b) => b.v[0] - a.v[0]).slice(0, 5);
+    const nameOf = (list, id, f) => list.find((x) => x.id === id)?.[f] || 'Đã xóa';
+    const seenList = (title, rows, empty) => el('section', { class: 'panel' }, el('h2', {}, title),
+      rows.length ? el('ol', { class: 'rev-list' }, ...rows.map(([t, sub, n]) => el('li', {}, el('span', {}, t, el('small', {}, sub)), el('b', {}, `${num(n)} xem`)))) : el('p', { class: 'muted' }, empty));
+
     main.replaceChildren(el('div', { class: 'rev' },
+      live || '',
       el('div', { class: 'chips' }, ...Object.entries(REVENUE_RANGES).map(([k, [t]]) =>
         el('button', { type: 'button', class: 'chip' + (k === revenueKey ? ' active' : ''), onclick: () => { revenueKey = k; picked = null; draw(); } }, t))),
       el('section', { class: 'panel rev-main' },
@@ -82,6 +95,12 @@ async function renderRevenue(main, { adminApi, openOrders }) {
         el('button', { type: 'button', class: 'stat', onclick: () => openOrders('moi') }, el('small', {}, 'Đơn mới cần xử lý ›'), el('b', {}, newOrders)),
         el('button', { type: 'button', class: 'stat', onclick: () => openOrders('dang_chuan_bi') }, el('small', {}, 'Cần đóng gói ›'), el('b', {}, toPack))),
       revenueChart(days, revenueKey === 'today' ? '7 ngày gần nhất' : name, today),
+      views ? el('div', { class: 'stats rev-3' },
+        tile('Lượt khách', num(seen.khach)), tile('Lượt xem trang', num(seen.xem)),
+        tile('Tỷ lệ mua', seen.khach ? `${((counted / seen.khach) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%` : '–')) : '',
+      views ? el('div', { class: 'rev-cols' },
+        seenList('Sản phẩm được xem nhiều', topSeen('sp:').map((x) => [nameOf(names.sp, x.id, 'name'), `${num(x.v[1])} thêm giỏ · ${num(soldNow[x.id])} bán`, x.v[0]]), 'Chưa có lượt xem trong thời gian này.'),
+        seenList('Bài viết được xem nhiều', topSeen('bv:').map((x) => [nameOf(names.bv, x.id, 'title'), `${num(x.v[2])} lượt sang sản phẩm`, x.v[0]]), 'Chưa có lượt xem trong thời gian này.')) : '',
       el('div', { class: 'rev-cols' },
         el('section', { class: 'panel' }, el('h2', {}, `Bán được ${name.toLowerCase()}`),
           top.length ? el('ol', { class: 'rev-list' }, ...top.map((s) => el('li', {}, el('span', {}, s.name, el('small', {}, `Đã bán ${s.qty}`)), el('b', {}, formatVND(s.money)))))
@@ -91,7 +110,7 @@ async function renderRevenue(main, { adminApi, openOrders }) {
             el('span', {}, o.customer.name, el('small', {}, `${new Date(o.createdAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' })} · ${STATUS_LABEL[o.status]} · ${PAYMENT_LABEL[o.paymentStatus]}`)),
             el('b', {}, formatVND(o.total))))) : el('p', { class: 'muted' }, 'Chưa có đơn nào.'),
           el('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => openOrders('all') }, 'Xem tất cả đơn'))),
-      el('p', { class: 'muted rev-note' }, `Tính theo ngày đặt hàng, gồm phí ship, không tính đơn đã hủy${cancelled ? ` (${cancelled} đơn hủy trong kỳ này)` : ''}. Đơn COD chuyển sang "Đã thu" khi bạn đổi trạng thái thành Hoàn thành.`)));
+      el('p', { class: 'muted rev-note' }, `Tính theo ngày đặt hàng, gồm phí ship, không tính đơn đã hủy${cancelled ? ` (${cancelled} đơn hủy trong kỳ này)` : ''}. Đơn COD chuyển sang "Đã thu" khi bạn đổi trạng thái thành Hoàn thành.${views ? ` Lượt khách đếm từ ${viewsSince(views)}, không tính máy của shop. Tỷ lệ mua = số đơn chia cho lượt khách.` : ''}`)));
   }
 
   function revenueChart(days, title, today) {
@@ -133,9 +152,10 @@ async function renderRevenue(main, { adminApi, openOrders }) {
     if (!main.querySelector('.rev')) { clearInterval(revenueTimer); return; }
     if (document.hidden || main.querySelector('details[open]')) return;
     try {
-      const o = await adminApi('/api/admin/orders');
-      if (!main.querySelector('.rev') || JSON.stringify(o) === JSON.stringify(orders)) return;
-      orders = o; draw();
+      const [o, v] = await Promise.all([adminApi('/api/admin/orders'), loadViews(adminApi)]);
+      const sig = (x, y) => JSON.stringify([x, y?.ngay]);
+      if (!main.querySelector('.rev') || sig(o, v || views) === sig(orders, views)) return;
+      orders = o; views = v || views; draw();
     } catch { /* mất mạng: giữ số liệu đang xem, lần sau thử lại */ }
   }, 30000);
 }
