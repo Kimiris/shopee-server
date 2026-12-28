@@ -1080,3 +1080,12 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .src-top small { font-weight: 400; }
 .src-track { height: 8px; margin: 6px 0 4px; }
 .src-track i { display: block; height: 100%; min-width: 4px; border-radius: 0 4px 4px 0; background: var(--paid); }
+
+/* ---------- Trang quản lý: các mục nằm hàng riêng, tự xuống dòng, không mục nào bị khuất ---------- */
+.header:has(.admin-tabs) { position: static; }
+.header-inner:has(.admin-tabs) { flex-wrap: wrap; height: auto; gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+.header-inner:has(.admin-tabs) .logo { display: flex; }
+.admin-tabs { order: 1; flex: 1 0 100%; flex-wrap: wrap; gap: 6px; overflow: visible; }
+.admin-tabs + div[style*="flex:1"] { display: block; }
+.admin-tab { padding: 7px 12px; }
+.admin-tab:not(.active) { background: var(--sand); }
