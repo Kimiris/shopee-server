@@ -1,0 +1,50 @@
+{
+ "thay": [
+  {
+   "slug": "chinh-sach-bao-mat",
+   "cu": "- Không bán hoặc chia sẻ thông tin của bạn cho bên thứ ba, trừ đơn vị vận chuyển để giao hàng.",
+   "moi": "- Không bán thông tin của bạn. Shop chỉ chuyển thông tin cho các bên nêu ở mục \"Ai có thể được tiếp cận thông tin\"."
+  },
+  {
+   "slug": "chinh-sach-bao-mat",
+   "cu": "Họ tên, số điện thoại, địa chỉ giao hàng và ghi chú bạn nhập khi đặt hàng.",
+   "moi": "Họ tên, số điện thoại, địa chỉ giao hàng và ghi chú bạn nhập khi đặt hàng. Email nếu bạn điền để nhận thông tin đơn hàng hoặc đăng ký nhận tin; khi đã điền email, giỏ hàng chưa đặt xong cũng được lưu để nhắc bạn."
+  },
+  {
+   "slug": "chinh-sach-bao-mat",
+   "cu": "- Hỗ trợ đổi trả, bảo hành.\n",
+   "moi": "- Hỗ trợ đổi trả, bảo hành.\n- Gửi email về đơn hàng, nhắc giỏ hàng chưa đặt xong và tin ưu đãi nếu bạn đã đăng ký.\n"
+  }
+ ],
+ "them": [
+  {
+   "slug": "giao-hang-thanh-toan",
+   "neuChuaCo": "## Đơn vị vận chuyển",
+   "them": "## Đơn vị vận chuyển\n\n- Hàng được gửi qua đơn vị vận chuyển. Đơn vị này có trách nhiệm cung cấp tình trạng đơn trong lúc giao; shop hỏi và báo lại khi bạn cần.\n- Đơn giao chậm, thất lạc hoặc hư hỏng trên đường: bạn báo shop, shop làm việc với đơn vị vận chuyển và giải quyết cho bạn."
+  },
+  {
+   "slug": "doi-tra",
+   "neuChuaCo": "## Các bước đổi trả",
+   "them": "## Các bước đổi trả\n\n1. Nhắn hotline hoặc Zalo {hotline} trong thời hạn đổi trả, kèm mã đơn hàng và ảnh sản phẩm.\n2. Shop kiểm tra, báo cách đổi trả và địa chỉ gửi hàng.\n3. Shop nhận lại hàng, kiểm tra rồi gửi hàng mới hoặc hoàn tiền.\n\nHàng lỗi, giao nhầm hoặc hư hỏng khi giao: báo shop trong 30 ngày từ khi nhận hàng.\n\n## Phí gửi hàng đổi trả\n\n- Đổi size, đổi mẫu theo chính sách 30 ngày: miễn phí, shop trả phí gửi hàng.\n- Hàng lỗi, giao nhầm, hư hỏng khi giao: shop trả phí hai chiều.\n\n## Hoàn tiền\n\n- Shop hoàn tiền bằng chuyển khoản vào tài khoản ngân hàng bạn cung cấp, trong 7 ngày làm việc từ khi hai bên thống nhất.\n- Đơn COD hay chuyển khoản QR đều hoàn theo cách này.\n- Áp dụng khi hàng lỗi, giao nhầm hoặc shop hết hàng để đổi."
+  },
+  {
+   "slug": "chinh-sach-bao-mat",
+   "neuChuaCo": "## Ai có thể được tiếp cận thông tin",
+   "them": "## Thông tin tự động khi xem web\n\n- Web đếm lượt xem sản phẩm, bài viết và nguồn khách đến (Google, Facebook…) bằng một mã ngẫu nhiên, không kèm tên hay số điện thoại.\n- Web dùng Google Analytics để thống kê lượt truy cập. Google có thể dùng cookie và nhận thông tin về thiết bị, trang bạn xem.\n- Giỏ hàng và mã đơn gần đây được lưu ngay trong trình duyệt của bạn. Bạn xóa được bằng cách xóa dữ liệu trình duyệt.\n\n## Ai có thể được tiếp cận thông tin\n\n- **Shop:** người xử lý đơn hàng và chăm sóc khách.\n- **Đơn vị vận chuyển:** tên, số điện thoại, địa chỉ để giao hàng.\n- **Đơn vị cung cấp công cụ vận hành web:** máy chủ, thông báo đơn hàng, xác nhận chuyển khoản, thống kê truy cập.\n- **Đơn vị gửi email:** gửi email về đơn hàng, giỏ hàng và tin ưu đãi.\n- **Cơ quan nhà nước:** khi có yêu cầu đúng pháp luật.\n\n## Thời gian lưu\n\n- Thông tin đơn hàng: trong thời gian giao hàng, đổi trả, bảo hành và thời hạn lưu chứng từ kế toán, thuế theo quy định.\n- Email để nhắc giỏ hàng, nhận tin: đến khi bạn hủy nhận hoặc yêu cầu xóa.\n- Số liệu lượt xem theo ngày: tối đa 400 ngày.\n\n## Cách shop bảo vệ thông tin\n\n- Web dùng kết nối mã hóa (https).\n- Trang quản lý đơn hàng có mật khẩu, chỉ người của shop vào được.\n- Web không lưu số thẻ hay mật khẩu ngân hàng của bạn.\n\n## Xem, sửa hoặc xóa thông tin của bạn\n\n1. Gọi hoặc nhắn Zalo hotline {hotline}, hoặc gửi email theo địa chỉ ở cuối trang, nói rõ bạn muốn xem, sửa, xóa hay hạn chế dùng thông tin.\n2. Shop xác nhận đúng là bạn qua số điện thoại đã đặt hàng.\n3. Shop phản hồi trong 24 giờ và xử lý trong 7 ngày làm việc. Phần pháp luật buộc phải lưu (như chứng từ bán hàng) sẽ được giữ đến hết thời hạn.\n\nKhiếu nại về thông tin cá nhân cũng gửi theo cách trên, shop xử lý theo trang Giải quyết khiếu nại."
+  }
+ ],
+ "trang": [
+  {
+   "slug": "dieu-khoan-mua-hang",
+   "title": "Điều khoản mua hàng",
+   "footer": true,
+   "content": "Điều khoản này áp dụng khi bạn xem và đặt hàng trên web NomadX. Web do shop tự quản lý và tự bán hàng, không có người bán khác. Tên hộ kinh doanh và mã số thuế ghi ở cuối trang.\n\n## Đặt hàng và xác nhận đơn\n\n1. Bạn chọn sản phẩm, xem lại giỏ hàng, điền thông tin nhận hàng và chọn cách thanh toán.\n2. Trước khi bấm \"Đặt hàng\", web hiện đủ tiền hàng, phí vận chuyển và tổng tiền để bạn kiểm tra, sửa lại.\n3. Đặt xong, web hiện mã đơn. Bạn xem lại đơn ở trang Tra cứu đơn hàng.\n4. Shop có thể gọi hoặc nhắn để xác nhận. Muốn sửa hoặc hủy đơn, bạn báo shop trước khi hàng được gửi đi.\n\n## Giá bán\n\n- Giá trên web là giá cuối cùng của sản phẩm, tính bằng đồng Việt Nam, đã gồm thuế (nếu có) và **chưa gồm phí vận chuyển**.\n- Phí vận chuyển là {phi_ship}, miễn phí cho đơn từ {mien_phi_ship}.\n- Nếu web ghi nhầm giá hoặc hàng vừa hết, shop báo bạn trước khi gửi. Bạn được chọn đổi mẫu hoặc hủy đơn và nhận lại đủ tiền đã trả.\n\n## Giới hạn khi bán hàng\n\n- Shop giao hàng trong lãnh thổ Việt Nam.\n- Số lượng mỗi đơn tùy vào hàng còn trong kho.\n- Đơn có thể chậm khi có thiên tai, dịch bệnh, dịp lễ Tết hoặc sự cố kỹ thuật. Shop sẽ báo cho bạn.\n\n## Quyền và trách nhiệm của shop\n\n- Cung cấp thông tin đúng về sản phẩm, giá và khuyến mại trước khi bạn đặt hàng.\n- Giao đúng hàng, đúng chất lượng; đổi trả, hoàn tiền theo chính sách đã công bố.\n- Giữ web hoạt động ổn định, bảo vệ thông tin của bạn.\n- Tiếp nhận và giải quyết phản ánh, khiếu nại; phối hợp với cơ quan nhà nước khi được yêu cầu.\n- Được từ chối đơn có dấu hiệu gian lận hoặc thông tin không liên hệ được, và hoàn lại tiền nếu bạn đã trả.\n\n## Quyền và trách nhiệm của người mua\n\n- Được cung cấp đủ thông tin về sản phẩm và shop; được chọn hàng, cách thanh toán.\n- Được kiểm tra hàng trước khi trả tiền, được đổi trả theo chính sách của shop.\n- Được bảo vệ thông tin cá nhân, được phản ánh và khiếu nại.\n- Cung cấp đúng tên, số điện thoại, địa chỉ nhận hàng và thanh toán đủ.\n- Không dùng web để làm việc trái pháp luật.\n\n## Thứ tự hiển thị sản phẩm\n\nThứ tự sản phẩm do shop tự sắp xếp, hàng còn trong kho hiện trước. Bạn có thể tự sắp xếp lại theo giá hoặc hàng mới. Shop không nhận tiền để ưu tiên hiển thị.\n\n## Thay đổi điều khoản\n\nKhi điều khoản thay đổi, shop cập nhật ngay tại trang này. Đơn đã đặt vẫn theo điều khoản tại lúc đặt hàng."
+  },
+  {
+   "slug": "giai-quyet-khieu-nai",
+   "title": "Giải quyết khiếu nại",
+   "footer": true,
+   "content": "Có điều gì chưa hài lòng về đơn hàng, sản phẩm hay cách phục vụ, bạn báo cho NomadX nhé.\n\n## Cách gửi phản ánh, khiếu nại\n\n- Gọi hoặc nhắn Zalo hotline: {hotline}.\n- Gửi email theo địa chỉ ở cuối trang.\n\nBạn ghi giúp shop mã đơn hàng, số điện thoại đặt hàng, nội dung cần giải quyết và ảnh hoặc video (nếu có).\n\n## Các bước xử lý\n\n1. Shop nhận phản ánh và báo lại cho bạn là đã nhận.\n2. Shop kiểm tra đơn hàng, làm việc với đơn vị vận chuyển hoặc ngân hàng nếu cần.\n3. Shop đưa ra cách giải quyết: đổi hàng, hoàn tiền, gửi bù hoặc cách khác hai bên đồng ý.\n4. Shop thực hiện và xác nhận lại với bạn.\n\n## Thời hạn\n\n| Vấn đề | Phản hồi lần đầu | Dự kiến giải quyết |\n|---|---|---|\n| Giao sai, thiếu hoặc hàng lỗi | Trong 24 giờ | 3 ngày làm việc |\n| Giao chậm, thất lạc | Trong 24 giờ | 7 ngày làm việc |\n| Thanh toán, hoàn tiền | Trong 24 giờ | 7 ngày làm việc |\n| Thông tin cá nhân | Trong 24 giờ | 7 ngày làm việc |\n| Vấn đề khác | Trong 24 giờ | 7 ngày làm việc |\n\nNếu cần thêm thời gian, shop sẽ báo lý do và ngày dự kiến xong.\n\n## Khi hai bên chưa thống nhất\n\nShop luôn ưu tiên thương lượng. Nếu vẫn chưa thống nhất, bạn có thể gửi phản ánh tới cơ quan bảo vệ quyền lợi người tiêu dùng, tổ chức hòa giải hoặc tòa án theo quy định của pháp luật."
+  }
+ ]
+}

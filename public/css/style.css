@@ -314,6 +314,7 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .newsletter { display: flex; gap: 8px; margin-top: 10px; }
 .newsletter input { flex: 1; min-width: 0; padding: 10px 14px; border-radius: 999px; border: 0; }
 .copyright { border-top: 1px solid rgba(255,255,255,.1); margin-top: 36px; padding-top: 18px; text-align: center; font-size: 13px; }
+.copyright .legal { margin: 0 0 6px; overflow-wrap: anywhere; }
 
 /* ---------- Nút liên hệ nổi ---------- */
 .float-contact { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 10px; z-index: 60; }

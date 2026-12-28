@@ -194,6 +194,9 @@
     const footer = {
       about: str(f.about, 300), newsletterTitle: str(f.newsletterTitle, 40),
       newsletterText: str(f.newsletterText, 150), copyright: str(f.copyright, 100),
+      // Thông tin chủ web (Nghị định 248/2026, Điều 4)
+      legalName: str(f.legalName, 120), taxCode: str(f.taxCode, 20), regNo: str(f.regNo, 40),
+      regDate: str(f.regDate, 20), regPlace: str(f.regPlace, 120), legalAddress: str(f.legalAddress, 200),
     };
 
     const pages = [];
@@ -244,6 +247,16 @@
       brand, contact, shipping, topbar: str(b.topbar, 200), searchPlaceholder: str(b.searchPlaceholder, 60),
       hero, home, perks, lines, categories, footer, sizeGuidePage, pages, seo, tracking, blog,
     };
+  }
+
+  // Các dòng thông tin chủ web ở chân trang. Chưa điền tên thì không hiện gì.
+  function legalLines(footer) {
+    const f = footer || {};
+    if (!f.legalName) return [];
+    const reg = [f.regNo && `Giấy chứng nhận đăng ký hộ kinh doanh số ${f.regNo}`, f.regDate && `cấp ngày ${f.regDate}`,
+      f.regPlace && `nơi cấp: ${f.regPlace}`].filter(Boolean).join(', ');
+    return [[f.legalName, f.taxCode && `Mã số thuế: ${f.taxCode}`].filter(Boolean).join(' · '), reg,
+      f.legalAddress && `Địa chỉ: ${f.legalAddress}`].filter(Boolean);
   }
 
   // ---------------- Bài viết blog ----------------
@@ -470,7 +483,7 @@
   }
 
   const api = {
-    TRAFFIC_SOURCES, trafficSource,
+    TRAFFIC_SOURCES, trafficSource, legalLines,
     slugify, mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, fillText, cleanSite, OLD_NAMES,
     cleanPost, postImages, postSummary, publishedPosts,
     SEO_TITLES, seoTitleOf,

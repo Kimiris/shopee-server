@@ -990,6 +990,22 @@ app.use((req, res) => {
   }
 }
 
+// Bổ sung chính sách bắt buộc vào Cài đặt web đã lưu: một lần (xem bo-sung-chinh-sach.js)
+{
+  const doneFile = path.join(DATA_DIR, 'chinh-sach-da-them.json');
+  try {
+    if (!fs.existsSync(doneFile)) {
+      if (fs.existsSync(SITE_FILE)) {
+        const raw = readJson(SITE_FILE, {});
+        writeJson(path.join(DATA_DIR, 'site-truoc-chinh-sach.json'), raw); // bản sao để khôi phục khi cần
+        require('./bo-sung-chinh-sach').boSung(raw, readJson(path.join(__dirname, 'noi-dung-them', 'chinh-sach.json'), {}));
+        writeJson(SITE_FILE, raw);
+      }
+      writeJson(doneFile, { luc: new Date().toISOString() });
+    }
+  } catch (e) { console.error('[nội dung] Lỗi chính sách:', e.message); }
+}
+
 app.listen(PORT, () => {
   console.log(`✅ ${SHOP.name} đang chạy tại http://localhost:${PORT}`);
   if (!QR_ENABLED) console.log('ℹ️  Chưa điền BANK_ID / BANK_ACCOUNT_NO trong .env nên tạm tắt thanh toán QR.');

@@ -4,7 +4,7 @@
 //  sẽ chỉ thấy trang trống, nên máy chủ in sẵn nội dung chính (tiêu đề, mô tả, FAQ,
 //  danh sách sản phẩm, link) vào HTML. Khi trang chạy xong, JavaScript vẽ lại y như cũ.
 // =============================================================
-const { urls } = require('./public/js/site-rules.js');
+const { urls, legalLines } = require('./public/js/site-rules.js');
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -99,6 +99,7 @@ function footerLinks(site, posts) {
     + `<nav aria-label="Dòng sản phẩm">${site.lines.map((l) => a(urls.line(l), l.name)).join(' · ')}</nav>`
     + `<nav aria-label="Danh mục">${a('/san-pham', 'Tất cả sản phẩm')} · ${site.categories.map((c) => a(urls.category(c), c.name)).join(' · ')}</nav>`
     + `<nav aria-label="Hỗ trợ">${site.pages.map((pg) => a(urls.page(pg.slug), pg.title)).join(' · ')}${posts.length ? ' · ' + a(urls.blog(), (site.blog && site.blog.title) || 'Blog') : ''}</nav>`
+    + legalLines(site.footer).map((t) => `<p>${esc(t)}</p>`).join('')
     + (site.contact.hotline ? `<p>Hotline / Zalo: ${esc(site.contact.hotline)}</p>` : '')
     + '</div>';
 }

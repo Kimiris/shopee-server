@@ -645,6 +645,7 @@ function renderFooter() {
         )
       ),
       el('div', { class: 'container copyright' },
+        legalLines(ft).map((t) => el('p', { class: 'legal' }, t)),
         `© ${new Date().getFullYear()} ${CONFIG.shopName}.`, ft.copyright ? ' ' + siteText(ft.copyright) : '')
     )
   );
