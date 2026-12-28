@@ -22,4 +22,12 @@ function boSung(site, { thay = [], them = [], trang = [] }) {
   }
 }
 
-module.exports = { boSung };
+// Đổi một câu ở mọi chỗ (cài đặt web, sản phẩm, bài viết). Trả về bản mới.
+function thayMoiNoi(v, list = []) {
+  if (typeof v === 'string') return list.reduce((s, x) => s.split(x.cu).join(x.moi), v);
+  if (Array.isArray(v)) return v.map((x) => thayMoiNoi(x, list));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, thayMoiNoi(x, list)]));
+  return v;
+}
+
+module.exports = { boSung, thayMoiNoi };

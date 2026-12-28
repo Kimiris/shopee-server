@@ -143,7 +143,7 @@ function prerender(file, params, ctx, html, fillVars) {
     const opts = [
       (p.colors || []).length ? `<p><b>Màu:</b> ${p.colors.map((c) => esc(c.name)).join(', ')}</p>` : '',
       (p.sizes || []).length ? `<p><b>Size:</b> ${p.sizes.map(esc).join(', ')}</p>` : '',
-      `<p>${p.stock > 0 ? 'Còn hàng' : 'Tạm hết hàng'} · Giao toàn quốc, COD · Đổi size 30 ngày</p>`,
+      `<p>${p.stock > 0 ? 'Còn hàng' : 'Tạm hết hàng'} · Giao toàn quốc, COD · Đổi trả 14 ngày</p>`,
     ].join('');
     html = fill(html, 'pdp', `<div class="pdp"><div class="pdp-img" style="background:${esc(p.color || '#f2f2f0')}">`
       + (img ? `<img src="${esc(thumb(img, 800))}" alt="${esc(p.name)}">` : '')

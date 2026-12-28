@@ -207,8 +207,8 @@ function pageMeta(file, req, ctx) {
         },
         hasMerchantReturnPolicy: {
           '@type': 'MerchantReturnPolicy', applicableCountry: 'VN',
-          returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: 30,
-          returnMethod: 'https://schema.org/ReturnByMail', returnFees: 'https://schema.org/FreeReturn',
+          returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: 14,
+          returnMethod: 'https://schema.org/ReturnByMail', returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
         },
       };
       m.jsonld.push({
@@ -401,7 +401,7 @@ function llmsTxt(req, ctx) {
   const out = [`# ${site.brand.name}`, '', `> ${desc}`, '',
     `Cửa hàng trực tuyến tại Việt Nam: ${base}/`,
     site.contact.hotline ? `Hotline / Zalo: ${site.contact.hotline}` : '',
-    `Giao hàng toàn quốc, thanh toán khi nhận hàng (COD) hoặc chuyển khoản QR. Phí ship ${vnd(site.shipping.fee)}, miễn phí cho đơn từ ${vnd(site.shipping.freeFrom)}. Đổi size miễn phí trong 30 ngày.`,
+    `Giao hàng toàn quốc, thanh toán khi nhận hàng (COD) hoặc chuyển khoản QR. Phí ship ${vnd(site.shipping.fee)}, miễn phí cho đơn từ ${vnd(site.shipping.freeFrom)}. Đổi trả trong 14 ngày.`,
     '', '## Dòng sản phẩm', ...site.lines.map((l) => `- [${l.name}](${base}${urls.line(l)})${l.desc ? `: ${l.desc}` : ''}`),
     '', '## Danh mục', ...site.categories.map((c) => `- [${c.name}](${base}${urls.category(c)})${c.desc ? `: ${c.desc}` : ''}`),
     '', '## Sản phẩm', ...products.map((p) => `- [${p.name}](${base}${urls.product(p)}): ${vnd(p.price)}${p.stock > 0 ? '' : ' (tạm hết hàng)'}. ${plain(p.description, 200)}`),

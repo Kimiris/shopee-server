@@ -20,17 +20,17 @@
   {
    "slug": "giao-hang-thanh-toan",
    "neuChuaCo": "## Đơn vị vận chuyển",
-   "them": "## Đơn vị vận chuyển\n\n- Hàng được gửi qua đơn vị vận chuyển. Đơn vị này có trách nhiệm cung cấp tình trạng đơn trong lúc giao; shop hỏi và báo lại khi bạn cần.\n- Đơn giao chậm, thất lạc hoặc hư hỏng trên đường: bạn báo shop, shop làm việc với đơn vị vận chuyển và giải quyết cho bạn."
+   "them": "## Đơn vị vận chuyển\n\n- Shop gửi hàng qua **Viettel Post**. Viettel Post có trách nhiệm cung cấp tình trạng đơn trong lúc giao; shop hỏi và báo lại khi bạn cần.\n- Đơn giao chậm, thất lạc hoặc hư hỏng trên đường: bạn báo shop, shop làm việc với Viettel Post và giải quyết cho bạn."
   },
   {
    "slug": "doi-tra",
    "neuChuaCo": "## Các bước đổi trả",
-   "them": "## Các bước đổi trả\n\n1. Nhắn hotline hoặc Zalo {hotline} trong thời hạn đổi trả, kèm mã đơn hàng và ảnh sản phẩm.\n2. Shop kiểm tra, báo cách đổi trả và địa chỉ gửi hàng.\n3. Shop nhận lại hàng, kiểm tra rồi gửi hàng mới hoặc hoàn tiền.\n\nHàng lỗi, giao nhầm hoặc hư hỏng khi giao: báo shop trong 30 ngày từ khi nhận hàng.\n\n## Phí gửi hàng đổi trả\n\n- Đổi size, đổi mẫu theo chính sách 30 ngày: miễn phí, shop trả phí gửi hàng.\n- Hàng lỗi, giao nhầm, hư hỏng khi giao: shop trả phí hai chiều.\n\n## Hoàn tiền\n\n- Shop hoàn tiền bằng chuyển khoản vào tài khoản ngân hàng bạn cung cấp, trong 7 ngày làm việc từ khi hai bên thống nhất.\n- Đơn COD hay chuyển khoản QR đều hoàn theo cách này.\n- Áp dụng khi hàng lỗi, giao nhầm hoặc shop hết hàng để đổi."
+   "them": "## Các bước đổi trả\n\n1. Nhắn hotline hoặc Zalo {hotline} trong thời hạn đổi trả, kèm mã đơn hàng và ảnh sản phẩm.\n2. Shop kiểm tra, báo cách đổi trả và địa chỉ gửi hàng.\n3. Shop nhận lại hàng, kiểm tra rồi gửi hàng mới hoặc hoàn tiền.\n\nHàng lỗi, giao nhầm hoặc hư hỏng khi giao: báo shop trong 14 ngày từ khi nhận hàng.\n\n## Phí đổi trả\n\n- Hàng không lỗi (đổi size, đổi mẫu, không vừa nhu cầu) hoặc khách đặt nhầm: shop không thu phí đổi trả, khách trả phí vận chuyển hai chiều.\n- Hàng lỗi, giao nhầm, hư hỏng khi giao: shop trả phí vận chuyển hai chiều.\n- Hàng hỏng do khách sử dụng hoặc bảo quản: không thuộc diện đổi trả. Nếu cần sửa, khách trả chi phí sửa và vận chuyển.\n\n## Hoàn tiền\n\n- Shop hoàn tiền bằng chuyển khoản vào tài khoản ngân hàng bạn cung cấp, trong 7 ngày làm việc từ khi nhận lại và kiểm tra hàng.\n- Trả hàng không lỗi: hoàn tiền hàng, không hoàn phí vận chuyển.\n- Hàng lỗi, giao nhầm: hoàn đủ số tiền bạn đã trả.\n- Đơn COD hay chuyển khoản QR đều hoàn theo cách này."
   },
   {
    "slug": "chinh-sach-bao-mat",
    "neuChuaCo": "## Ai có thể được tiếp cận thông tin",
-   "them": "## Thông tin tự động khi xem web\n\n- Web đếm lượt xem sản phẩm, bài viết và nguồn khách đến (Google, Facebook…) bằng một mã ngẫu nhiên, không kèm tên hay số điện thoại.\n- Web dùng Google Analytics để thống kê lượt truy cập. Google có thể dùng cookie và nhận thông tin về thiết bị, trang bạn xem.\n- Giỏ hàng và mã đơn gần đây được lưu ngay trong trình duyệt của bạn. Bạn xóa được bằng cách xóa dữ liệu trình duyệt.\n\n## Ai có thể được tiếp cận thông tin\n\n- **Shop:** người xử lý đơn hàng và chăm sóc khách.\n- **Đơn vị vận chuyển:** tên, số điện thoại, địa chỉ để giao hàng.\n- **Đơn vị cung cấp công cụ vận hành web:** máy chủ, thông báo đơn hàng, xác nhận chuyển khoản, thống kê truy cập.\n- **Đơn vị gửi email:** gửi email về đơn hàng, giỏ hàng và tin ưu đãi.\n- **Cơ quan nhà nước:** khi có yêu cầu đúng pháp luật.\n\n## Thời gian lưu\n\n- Thông tin đơn hàng: trong thời gian giao hàng, đổi trả, bảo hành và thời hạn lưu chứng từ kế toán, thuế theo quy định.\n- Email để nhắc giỏ hàng, nhận tin: đến khi bạn hủy nhận hoặc yêu cầu xóa.\n- Số liệu lượt xem theo ngày: tối đa 400 ngày.\n\n## Cách shop bảo vệ thông tin\n\n- Web dùng kết nối mã hóa (https).\n- Trang quản lý đơn hàng có mật khẩu, chỉ người của shop vào được.\n- Web không lưu số thẻ hay mật khẩu ngân hàng của bạn.\n\n## Xem, sửa hoặc xóa thông tin của bạn\n\n1. Gọi hoặc nhắn Zalo hotline {hotline}, hoặc gửi email theo địa chỉ ở cuối trang, nói rõ bạn muốn xem, sửa, xóa hay hạn chế dùng thông tin.\n2. Shop xác nhận đúng là bạn qua số điện thoại đã đặt hàng.\n3. Shop phản hồi trong 24 giờ và xử lý trong 7 ngày làm việc. Phần pháp luật buộc phải lưu (như chứng từ bán hàng) sẽ được giữ đến hết thời hạn.\n\nKhiếu nại về thông tin cá nhân cũng gửi theo cách trên, shop xử lý theo trang Giải quyết khiếu nại."
+   "them": "## Thông tin tự động khi xem web\n\n- Web đếm lượt xem sản phẩm, bài viết và nguồn khách đến (Google, Facebook…) bằng một mã ngẫu nhiên, không kèm tên hay số điện thoại.\n- Web dùng Google Analytics để thống kê lượt truy cập. Google có thể dùng cookie và nhận thông tin về thiết bị, trang bạn xem.\n- Giỏ hàng và mã đơn gần đây được lưu ngay trong trình duyệt của bạn. Bạn xóa được bằng cách xóa dữ liệu trình duyệt.\n\n## Ai có thể được tiếp cận thông tin\n\n- **Shop:** người xử lý đơn hàng và chăm sóc khách.\n- **Đơn vị vận chuyển (Viettel Post):** tên, số điện thoại, địa chỉ để giao hàng.\n- **Đơn vị cung cấp công cụ vận hành web:** máy chủ, thông báo đơn hàng, xác nhận chuyển khoản, thống kê truy cập.\n- **Đơn vị gửi email:** gửi email về đơn hàng, giỏ hàng và tin ưu đãi.\n- **Cơ quan nhà nước:** khi có yêu cầu đúng pháp luật.\n\n## Thời gian lưu\n\n- Thông tin đơn hàng: trong thời gian giao hàng, đổi trả, bảo hành và thời hạn lưu chứng từ kế toán, thuế theo quy định.\n- Email để nhắc giỏ hàng, nhận tin: đến khi bạn hủy nhận hoặc yêu cầu xóa.\n- Số liệu lượt xem theo ngày: tối đa 400 ngày.\n\n## Cách shop bảo vệ thông tin\n\n- Web dùng kết nối mã hóa (https).\n- Trang quản lý đơn hàng có mật khẩu, chỉ người của shop vào được.\n- Web không lưu số thẻ hay mật khẩu ngân hàng của bạn.\n\n## Xem, sửa hoặc xóa thông tin của bạn\n\n1. Gọi hoặc nhắn Zalo hotline {hotline}, hoặc gửi email theo địa chỉ ở cuối trang, nói rõ bạn muốn xem, sửa, xóa hay hạn chế dùng thông tin.\n2. Shop xác nhận đúng là bạn qua số điện thoại đã đặt hàng.\n3. Shop phản hồi trong 24 giờ và xử lý trong 7 ngày làm việc. Phần pháp luật buộc phải lưu (như chứng từ bán hàng) sẽ được giữ đến hết thời hạn.\n\nKhiếu nại về thông tin cá nhân cũng gửi theo cách trên, shop xử lý theo trang Giải quyết khiếu nại."
   }
  ],
  "trang": [
@@ -45,6 +45,48 @@
    "title": "Giải quyết khiếu nại",
    "footer": true,
    "content": "Có điều gì chưa hài lòng về đơn hàng, sản phẩm hay cách phục vụ, bạn báo cho NomadX nhé.\n\n## Cách gửi phản ánh, khiếu nại\n\n- Gọi hoặc nhắn Zalo hotline: {hotline}.\n- Gửi email theo địa chỉ ở cuối trang.\n\nBạn ghi giúp shop mã đơn hàng, số điện thoại đặt hàng, nội dung cần giải quyết và ảnh hoặc video (nếu có).\n\n## Các bước xử lý\n\n1. Shop nhận phản ánh và báo lại cho bạn là đã nhận.\n2. Shop kiểm tra đơn hàng, làm việc với đơn vị vận chuyển hoặc ngân hàng nếu cần.\n3. Shop đưa ra cách giải quyết: đổi hàng, hoàn tiền, gửi bù hoặc cách khác hai bên đồng ý.\n4. Shop thực hiện và xác nhận lại với bạn.\n\n## Thời hạn\n\n| Vấn đề | Phản hồi lần đầu | Dự kiến giải quyết |\n|---|---|---|\n| Giao sai, thiếu hoặc hàng lỗi | Trong 24 giờ | 3 ngày làm việc |\n| Giao chậm, thất lạc | Trong 24 giờ | 7 ngày làm việc |\n| Thanh toán, hoàn tiền | Trong 24 giờ | 7 ngày làm việc |\n| Thông tin cá nhân | Trong 24 giờ | 7 ngày làm việc |\n| Vấn đề khác | Trong 24 giờ | 7 ngày làm việc |\n\nNếu cần thêm thời gian, shop sẽ báo lý do và ngày dự kiến xong.\n\n## Khi hai bên chưa thống nhất\n\nShop luôn ưu tiên thương lượng. Nếu vẫn chưa thống nhất, bạn có thể gửi phản ánh tới cơ quan bảo vệ quyền lợi người tiêu dùng, tổ chức hòa giải hoặc tòa án theo quy định của pháp luật."
+  }
+ ],
+ "thayMoiNoi": [
+  {
+   "cu": "- Đổi size, đổi mẫu miễn phí trong **30 ngày** nếu sản phẩm chưa qua sử dụng, còn tem mác.",
+   "moi": "- Đổi hoặc trả hàng trong **14 ngày** từ khi nhận hàng nếu sản phẩm chưa qua sử dụng, còn tem mác. Shop không thu phí đổi trả, khách trả phí vận chuyển."
+  },
+  {
+   "cu": "Không. Đổi size, đổi mẫu miễn phí trong 30 ngày kể từ khi nhận hàng, với sản phẩm chưa qua sử dụng và còn tem mác.",
+   "moi": "Shop không thu phí đổi trong 14 ngày kể từ khi nhận hàng, với sản phẩm chưa qua sử dụng và còn tem mác. Bạn trả phí vận chuyển. Nếu hàng lỗi hoặc giao nhầm, shop trả phí vận chuyển."
+  },
+  {
+   "cu": "Shop đổi size, đổi mẫu miễn phí trong 30 ngày nếu sản phẩm chưa qua sử dụng và còn tem mác.",
+   "moi": "Shop nhận đổi size, đổi mẫu trong 14 ngày nếu sản phẩm chưa qua sử dụng và còn tem mác. Shop không thu phí đổi, bạn trả phí vận chuyển."
+  },
+  {
+   "cu": "Đổi size, đổi màu miễn phí trong 30 ngày nếu sản phẩm chưa sử dụng",
+   "moi": "Đổi size, đổi màu trong 14 ngày nếu sản phẩm chưa sử dụng"
+  },
+  {
+   "cu": "đổi trả 30 ngày nếu sản phẩm lỗi",
+   "moi": "đổi trả trong 14 ngày"
+  },
+  {
+   "cu": "đổi size miễn phí trong 30 ngày",
+   "moi": "đổi trả trong 14 ngày"
+  },
+  {
+   "cu": "Đổi size miễn phí 30 ngày",
+   "moi": "Đổi trả trong 14 ngày"
+  },
+  {
+   "cu": "đổi size miễn phí 30 ngày",
+   "moi": "đổi trả trong 14 ngày"
+  },
+  {
+   "cu": "Đổi size 30 ngày",
+   "moi": "Đổi trả 14 ngày"
+  },
+  {
+   "cu": "Miễn phí nếu sản phẩm chưa sử dụng",
+   "moi": "Với sản phẩm chưa sử dụng, còn tem mác"
   }
  ]
 }

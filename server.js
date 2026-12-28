@@ -995,11 +995,22 @@ app.use((req, res) => {
   const doneFile = path.join(DATA_DIR, 'chinh-sach-da-them.json');
   try {
     if (!fs.existsSync(doneFile)) {
+      const { boSung, thayMoiNoi } = require('./bo-sung-chinh-sach');
+      const moi = readJson(path.join(__dirname, 'noi-dung-them', 'chinh-sach.json'), {});
       if (fs.existsSync(SITE_FILE)) {
-        const raw = readJson(SITE_FILE, {});
+        let raw = readJson(SITE_FILE, {});
         writeJson(path.join(DATA_DIR, 'site-truoc-chinh-sach.json'), raw); // bản sao để khôi phục khi cần
-        require('./bo-sung-chinh-sach').boSung(raw, readJson(path.join(__dirname, 'noi-dung-them', 'chinh-sach.json'), {}));
+        raw = thayMoiNoi(raw, moi.thayMoiNoi);
+        boSung(raw, moi);
         writeJson(SITE_FILE, raw);
+      }
+      // Hạn đổi trả nhắc trong mô tả sản phẩm, bài viết
+      for (const [ten, doc, ghi] of [['san-pham', getProducts, saveProducts], ['bai-viet', getPosts, savePosts]]) {
+        const cu = doc();
+        const sau = thayMoiNoi(cu, moi.thayMoiNoi);
+        if (JSON.stringify(cu) === JSON.stringify(sau)) continue;
+        writeJson(path.join(DATA_DIR, `${ten}-truoc-chinh-sach.json`), cu);
+        ghi(sau);
       }
       writeJson(doneFile, { luc: new Date().toISOString() });
     }

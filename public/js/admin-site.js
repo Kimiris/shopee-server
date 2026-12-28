@@ -512,7 +512,7 @@ async function renderSiteSettings(main, deps) {
         ...S.perks.map((k, i) => el('div', { class: 'tax-row perk-row' },
           el('input', { class: 'tax-emoji', value: k.icon || '', maxlength: 8, 'aria-label': 'Biểu tượng', oninput: (e) => { k.icon = e.target.value; markDirty(); } }),
           el('div', { class: 'tax-fields' },
-            el('input', { value: k.title || '', maxlength: 40, placeholder: 'Tiêu đề, ví dụ: Đổi size 30 ngày', 'aria-label': 'Tiêu đề', oninput: (e) => { k.title = e.target.value; markDirty(); } }),
+            el('input', { value: k.title || '', maxlength: 40, placeholder: 'Tiêu đề, ví dụ: Đổi trả 14 ngày', 'aria-label': 'Tiêu đề', oninput: (e) => { k.title = e.target.value; markDirty(); } }),
             el('input', { value: k.text || '', maxlength: 100, placeholder: 'Mô tả ngắn', 'aria-label': 'Mô tả', oninput: (e) => { k.text = e.target.value; markDirty(); } })),
           el('div', { class: 'tax-actions' },
             el('button', { type: 'button', class: 'icon-btn', title: 'Xóa', 'aria-label': 'Xóa', onclick: () => { S.perks.splice(i, 1); markDirty(); draw(); } }, '🗑')))),

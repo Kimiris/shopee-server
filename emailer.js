@@ -210,7 +210,7 @@ ${p.excerpt ? `<p style="margin:6px 0 8px;font-size:14px;line-height:1.55;color:
     const subject = step === 1 ? 'Bạn còn quên món này trong giỏ hàng 🛒' : 'Giỏ hàng của bạn vẫn đang chờ – shop giữ hàng cho bạn nhé';
     const intro = step === 1
       ? `${hi} bạn đã chọn vài món ở ${esc(site.brand.name)} nhưng chưa đặt hàng xong. Giỏ hàng vẫn được giữ nguyên, bấm nút bên dưới để đặt tiếp chỉ trong 1 phút.`
-      : `${hi} giỏ hàng của bạn vẫn còn đây. Đặt hàng COD – nhận hàng mới trả tiền, được kiểm tra trước khi thanh toán và đổi size miễn phí 30 ngày.`;
+      : `${hi} giỏ hàng của bạn vẫn còn đây. Đặt hàng COD – nhận hàng mới trả tiền, được kiểm tra trước khi thanh toán và đổi trả trong 14 ngày.`;
     const body = lines.map(({ it, p }) => productRow(p, [it.color, it.size].filter(Boolean).length ? `<br><span style="font-size:13px;color:#777">${esc([it.color, it.size].filter(Boolean).join(' · '))} × ${it.qty}</span>` : it.qty > 1 ? `<br><span style="font-size:13px;color:#777">× ${it.qty}</span>` : '')).join('')
       + `<p style="font-size:15px;margin:6px 0 0">Tạm tính: <b>${vnd(total)}</b>${free ? (total >= free ? ' · <b style="color:#1f9d55">Được miễn phí ship</b>' : ` · Mua thêm ${vnd(free - total)} để được <b>miễn phí ship</b>`) : ''}</p>`
       + (site.contact.hotline ? `<p style="font-size:14px;color:#555;margin:12px 0 0">Cần tư vấn size? Nhắn Zalo ${esc(site.contact.hotline)}, shop trả lời ngay.</p>` : '');
