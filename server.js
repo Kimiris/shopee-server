@@ -243,6 +243,7 @@ function newOrderCode(existing) {
 
 // Link ảnh mã VietQR (dịch vụ miễn phí của vietqr.io).
 // Mã QR đã điền sẵn số tiền và nội dung = mã đơn.
+const MA_NGAN_HANG = require('./ma-ngan-hang');
 function qrImageUrl(order) {
   const params = new URLSearchParams({
     amount: String(order.total),
@@ -278,6 +279,7 @@ function publicOrder(order) {
   if (order.paymentMethod === 'qr' && order.paymentStatus !== 'da_thanh_toan' && QR_ENABLED) {
     view.qr = {
       imageUrl: qrImageUrl(order),
+      bankCode: MA_NGAN_HANG[String(SHOP.bankId).trim().toLowerCase()] || String(SHOP.bankId).trim().toLowerCase(),
       bankId: SHOP.bankId,
       accountNo: SHOP.accountNo,
       accountName: SHOP.accountName,
@@ -402,6 +404,21 @@ app.get('/api/orders/:code', (req, res) => {
   const order = getOrders().find((o) => o.code === String(req.params.code).toUpperCase());
   if (!order) return res.status(404).json({ error: 'Không tìm thấy đơn hàng.' });
   res.json(publicOrder(order));
+});
+
+// Ảnh mã QR lấy qua chính web này để nút "Lưu mã QR về máy" lưu được (ảnh ở web khác thì trình duyệt không cho)
+app.get('/api/orders/:code/qr', async (req, res) => {
+  const order = getOrders().find((o) => o.code === String(req.params.code).toUpperCase());
+  const qr = order && publicOrder(order).qr;
+  if (!qr) return res.status(404).json({ error: 'Đơn này không có mã QR.' });
+  try {
+    const r = await fetch(qr.imageUrl, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok || !/^image\/(png|jpeg|svg\+xml)/.test(r.headers.get('content-type') || '')) throw new Error(`HTTP ${r.status}`);
+    res.set({ 'Content-Type': r.headers.get('content-type'), 'Cache-Control': 'private, max-age=600', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'" }).send(Buffer.from(await r.arrayBuffer()));
+  } catch (e) {
+    console.warn('[QR] Chưa tải được ảnh mã:', e.message);
+    res.status(502).json({ error: 'Chưa tải được ảnh mã QR.' });
+  }
 });
 
 // ---------------- Webhook SePay: tự xác nhận chuyển khoản ----------------

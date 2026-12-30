@@ -53,6 +53,7 @@ ${read('public/css/style.css')}
 ${read('public/js/site-rules.js')}
 ${read('public/js/variants.js')}
 ${read('public/js/common.js')}
+${read('public/js/tra-tien-qr.js')}
 ${read('public/js/admin-site.js')}
 ${read('public/js/admin-blog.js')}
 ${read('public/js/admin-reviews.js')}

@@ -18,10 +18,12 @@
   <script src="/js/site-rules.js"></script>
   <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
+  <script src="/js/tra-tien-qr.js"></script>
   <script>
     const code = (param('code') || '').toUpperCase();
     const main = document.getElementById('main');
     let timer = null;
+    let daVe = ''; // trạng thái đơn đã vẽ: không đổi thì không vẽ lại (giữ chỗ khách đang xem)
 
     function copyBtn(text) {
       return el('button', {
@@ -42,7 +44,7 @@
 
       const hero = el('div', { class: 'status-hero' },
         el('div', { class: 'big' }, paid ? '✅' : waitingQR ? '📱' : '🎉'),
-        el('h1', {}, paid ? 'Thanh toán thành công!' : waitingQR ? 'Quét mã để thanh toán' : 'Đặt hàng thành công!'),
+        el('h1', {}, paid ? 'Thanh toán thành công!' : waitingQR ? (laDienThoai() ? 'Chuyển khoản để hoàn tất' : 'Quét mã để thanh toán') : 'Đặt hàng thành công!'),
         el('p', {}, 'Mã đơn: ', el('b', {}, o.code), ' ', copyBtn(o.code))
       );
 
@@ -51,6 +53,7 @@
       if (waitingQR) {
         blocks.push(
           el('div', { class: 'panel', style: 'margin-bottom:20px' },
+            laDienThoai() && khungTraBangDienThoai(o.qr, o.code),
             el('div', { class: 'qr-box' },
               el('img', { src: o.qr.imageUrl, alt: 'Mã QR chuyển khoản', width: 300, height: 300 }),
               el('div', {},
@@ -99,13 +102,17 @@
       try {
         const o = await api(`/api/orders/${encodeURIComponent(code)}`);
         const wasWaiting = document.querySelector('.spinner');
-        render(o);
+        const moi = JSON.stringify(o);
+        if (moi !== daVe) { daVe = moi; render(o); }
+        else { clearTimeout(timer); if (wasWaiting) timer = setTimeout(load, 4000); }
         if (wasWaiting && o.paymentStatus === 'da_thanh_toan') toast('🎉 Đã nhận được thanh toán!');
       } catch (e) {
         main.replaceChildren(el('div', { class: 'empty' }, e.message, ' ', el('a', { href: '/tra-cuu.html', class: 'link-more' }, 'Tra cứu đơn khác')));
       }
     }
 
+    // Khách vừa từ app ngân hàng quay lại: hỏi ngay, không đợi hết 4 giây
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && document.querySelector('.spinner')) load(); });
     startPage({ needProducts: false }).then(load);
   </script>
 </body>
