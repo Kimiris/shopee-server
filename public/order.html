@@ -124,7 +124,9 @@
 
     // Khách vừa từ app ngân hàng quay lại: hỏi ngay, không đợi hết 4 giây
     document.addEventListener('visibilitychange', () => { if (!document.hidden && document.querySelector('.spinner')) load(); });
-    startPage({ needProducts: false }).then(load);
+    // Không có mã đơn (vd mở thẳng order.html): chuyển sang trang tra cứu đơn
+    if (!code) location.replace('/tra-cuu.html');
+    else startPage({ needProducts: false }).then(load);
   </script>
 </body>
 </html>

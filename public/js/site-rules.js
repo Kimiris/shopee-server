@@ -482,12 +482,23 @@
     return key || (from || tag ? 'web-khac' : 'truc-tiep');
   }
 
+  // Link trong bài viết / mô tả: đổi sang địa chỉ đẹp; link tới sản phẩm đã xóa thì báo "dead"
+  // để hiện thành chữ thường, không dẫn khách tới trang 404.
+  function contentLink(href, data) {
+    const out = prettyHref(href, data);
+    const m = String(out || '').match(/^\/san-pham\/([^/?#]+)\/?(?:[?#].*)?$/);
+    if (!m || !data || !(data.products || []).length) return { href: out, dead: false };
+    let slug = m[1];
+    try { slug = decodeURIComponent(slug); } catch (e) { /* giữ nguyên */ }
+    return { href: out, dead: !findProductBySlug(data.products, slug) };
+  }
+
   const api = {
     TRAFFIC_SOURCES, trafficSource, legalLines,
     slugify, mergeSite, addMissingTaxonomy, fillDefaultTexts, siteImages, fillText, cleanSite, OLD_NAMES,
     cleanPost, postImages, postSummary, publishedPosts,
     SEO_TITLES, seoTitleOf,
-    urls, autoSlug, resolveRoute, legacyUrl, prettyHref, findProductBySlug, catSlug, lineSlug, RESERVED,
+    urls, autoSlug, resolveRoute, legacyUrl, prettyHref, contentLink, findProductBySlug, catSlug, lineSlug, RESERVED,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);

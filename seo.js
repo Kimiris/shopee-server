@@ -150,10 +150,13 @@ function pageMeta(file, req, ctx) {
       m.title = seoTitleOf(cat ? 'cat' : 'line', it) || withName(cat ? it.name : `Phụ kiện ${it.name.toLowerCase()}`);
       if (it.seoText) m.description = plain(it.seoText);
       else if (it.desc) m.description = plain(`${it.name}: ${it.desc}. ${m.description}`);
+      // Chưa có mô tả riêng: tự viết theo tên danh mục, để mỗi trang có mô tả khác nhau trên Google
+      else m.description = plain(`${it.name} cho chạy bộ, chạy trail và trekking tại ${site.brand.name}. Giao toàn quốc, COD, đổi trả 14 ngày.`);
       if (it.image) m.image = it.image;
       m.url = base + (cat ? urls.category(cat) : urls.line(line));
     } else {
       m.title = seoTitleOf('all') || withName('Tất cả sản phẩm');
+      m.description = plain(`Tất cả phụ kiện chạy bộ, chạy trail và trekking tại ${site.brand.name}: mũ, tất, vest – bình nước, gậy, khăn. Giao toàn quốc, COD, đổi trả 14 ngày.`);
       m.url = base + '/san-pham';
     }
     // Trang danh sách: CollectionPage + danh sách sản phẩm + đường dẫn breadcrumb

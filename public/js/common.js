@@ -77,7 +77,9 @@ function richInline(text) {
     else if (m[4] != null) out.push(SAFE_IMG.test(m[4]) ? el('img', { src: m[4], alt: m[3], loading: 'lazy' }) : m[0]);
     else if (SAFE_LINK.test(m[6])) {
       const ext = /^https?:/i.test(m[6]);
-      out.push(el('a', { href: m[6], target: ext ? '_blank' : null, rel: ext ? 'noopener' : null }, richInline(m[5])));
+      // Link tới sản phẩm đã xóa: hiện chữ thường, không dẫn tới trang 404
+      const l = typeof contentLink === 'function' && PRODUCTS.length ? contentLink(m[6], urlData()) : { href: m[6], dead: false };
+      out.push(l.dead ? el('span', {}, richInline(m[5])) : el('a', { href: l.href, target: ext ? '_blank' : null, rel: ext ? 'noopener' : null }, richInline(m[5])));
     } else out.push(m[5]);
     last = re.lastIndex;
   }
