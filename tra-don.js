@@ -1,5 +1,6 @@
 // Khách quên mã đơn: tra bằng số điện thoại + họ tên người nhận.
-//  Phải khớp cả hai, và giới hạn số lần thử, để người lạ không dò được đơn của khách.
+//  Đúng cả hai: xem đầy đủ. Chỉ đúng số: xem ngày đặt, tình trạng, mã vận đơn.
+//  Giới hạn số lần thử để người lạ không dò được đơn của khách.
 const { timDon } = require('./public/js/tra-don.js');
 
 module.exports = function createLookup({ getOrders }) {

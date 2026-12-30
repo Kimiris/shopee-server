@@ -1188,3 +1188,6 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
   body:has(.tabbar) .float-contact { bottom: calc(74px + env(safe-area-inset-bottom)); }
   body:has(.tabbar) .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
+
+.tra-nhac { margin: 6px 0 0; padding: 10px 12px; border-radius: 10px; background: #fff6dc; font-size: 14px; }
+.tra-dong .copy { margin-left: 4px; }

@@ -26,7 +26,7 @@
       </form>
       <form id="f-sdt" hidden>
         <div class="field"><label for="phone">Số điện thoại đặt hàng</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required></div>
-        <div class="field"><label for="name">Họ tên người nhận</label><input id="name" name="name" autocomplete="name" placeholder="Như khi đặt hàng, không cần dấu" required></div>
+        <div class="field"><label for="name">Họ tên người nhận</label><input id="name" name="name" autocomplete="name" placeholder="VD: Nguyễn Văn An hoặc nguyen an"></div>
         <button class="btn btn-primary btn-block">Tìm đơn của tôi</button>
       </form>
       <div id="ket-qua" role="status" style="margin-top:16px"></div>
@@ -59,7 +59,9 @@
       });
       gui(fSdt, async (f) => {
         const ds = await api('/api/tra-don', { method: 'POST', body: JSON.stringify({ phone: f.phone.value, name: f.name.value }) });
-        kq.replaceChildren(el('h3', { style: 'margin:0 0 4px;font-size:16px' }, `Tìm thấy ${ds.length} đơn`), ...ds.map(dongDon));
+        kq.replaceChildren(el('h3', { style: 'margin:0 0 4px;font-size:16px' }, `Tìm thấy ${ds.length} đơn`),
+          ds.some((o) => o.anBot) ? el('p', { class: 'tra-nhac' }, `${f.name.value.trim() ? 'Họ tên chưa khớp với đơn' : 'Bạn chưa nhập họ tên'}, nên web chỉ hiện ngày đặt, tình trạng và mã vận đơn. Nhập đúng họ tên người nhận để xem sản phẩm và số tiền.`) : '',
+          ...ds.map(dongDon));
       });
       // Các đơn khách đã đặt trên máy này, kèm tình trạng mới nhất
       let mine = [];

@@ -6,13 +6,14 @@ function timDon(orders, phone, name, quaNhieu = () => false) {
   const tu = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const sdt = sdtCua(phone), ten = tu(name);
   if (!/^0\d{9}$/.test(sdt)) return { error: 'Số điện thoại chưa đúng.' };
-  if (!ten.length) return { error: 'Bạn nhập họ tên người nhận.' };
   if (quaNhieu(sdt)) return { error: 'Bạn tra hơi nhiều lần. Chờ một lát hoặc nhắn shop giúp bạn nhé.', status: 429 };
-  // Tên phải có ít nhất 2 chữ trùng (người nhận chỉ ghi 1 chữ thì 1 chữ), không cần dấu
-  const khop = (o) => { const t = tu(o.customer.name); return new Set(ten).size >= Math.min(2, new Set(t).size) && ten.every((x) => t.includes(x)); };
-  const ds = orders.filter((o) => sdtCua(o.customer.phone) === sdt && khop(o)).slice(-20).reverse();
-  if (!ds.length) return { error: 'Không thấy đơn nào khớp. Bạn nhập đúng số điện thoại và họ tên đã ghi khi đặt hàng nhé.', status: 404 };
-  return { orders: ds.map((o) => ({ code: o.code, createdAt: o.createdAt, items: o.items.map((i) => ({ name: i.name, qty: i.qty })), total: o.total, status: o.status, paymentMethod: o.paymentMethod, paymentStatus: o.paymentStatus })) };
+  // Đúng họ (chữ đầu) và tên (chữ cuối) là được: không phân biệt hoa/thường, có dấu hay không, bỏ qua tên đệm.
+  //  Đơn chỉ ghi một chữ (VD "Lan") thì so chữ đó với tên khách nhập.
+  const khop = (o) => { const t = tu(o.customer.name); return t.length > 0 && ten.length > 0 && t.at(-1) === ten.at(-1) && (t.length === 1 || (ten.length > 1 && t[0] === ten[0])); };
+  const ds = orders.filter((o) => sdtCua(o.customer.phone) === sdt).slice(-20).reverse();
+  if (!ds.length) return { error: 'Không thấy đơn nào khớp. Bạn nhập đúng số điện thoại đã ghi khi đặt hàng nhé.', status: 404 };
+  // Sai tên: không trả về mã đơn, vì có mã là mở được trang đơn đầy đủ
+  return { orders: ds.map((o) => (!khop(o) ? { anBot: true, createdAt: o.createdAt, status: o.status, ...(o.maVanDon && o.status !== 'da_huy' ? { maVanDon: o.maVanDon } : {}) } : { code: o.code, createdAt: o.createdAt, items: o.items.map((i) => ({ name: i.name, qty: i.qty })), total: o.total, status: o.status, paymentMethod: o.paymentMethod, paymentStatus: o.paymentStatus })) };
 }
 
 function nhanDon(o) {
@@ -22,6 +23,10 @@ function nhanDon(o) {
 }
 function dongDon(o) {
   const [cls, chu] = nhanDon(o);
+  if (o.anBot) return el('div', { class: 'tra-dong' },
+    el('div', {}, el('b', {}, `Đơn đặt ngày ${new Date(o.createdAt).toLocaleDateString('vi-VN')}`), el('span', { class: `pill ${cls}` }, chu)),
+    o.maVanDon ? el('p', {}, 'Mã vận đơn: ', el('b', {}, o.maVanDon), ' ', el('button', { type: 'button', class: 'copy', onclick: () => navigator.clipboard.writeText(o.maVanDon).then(() => toast('Đã sao chép')) }, 'Sao chép')) : el('p', { class: 'muted' }, o.status === 'da_huy' ? '' : 'Chưa có mã vận đơn'),
+    o.maVanDon ? el('a', { href: LINK_VIETTEL_POST, target: '_blank', rel: 'noopener', class: 'link-more' }, 'Xem hành trình ở Viettel Post →') : '');
   return el('a', { href: `/order.html?code=${o.code}`, class: 'tra-dong' },
     el('div', {}, el('b', {}, o.code), el('span', { class: `pill ${cls}` }, chu)),
     el('p', {}, o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')),
