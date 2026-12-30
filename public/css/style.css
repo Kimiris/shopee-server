@@ -1175,3 +1175,16 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 #nav .nav-tra-don { display: none; }
 @media (max-width: 820px) { .nut-tra-don { display: none; } #nav .nav-tra-don { display: block; order: -1; } }
 @media (min-width: 821px) { .header-actions .search input { width: 120px; } }
+
+/* ---------- Thanh bấm nhanh dưới màn hình (điện thoại) ---------- */
+.tabbar { display: none; }
+@media (max-width: 760px) {
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-top: 1px solid var(--line); padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); }
+  .tabbar a, .tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; font-size: 12px; color: var(--muted); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+  .tabbar .li { width: 24px; height: 24px; } .tabbar svg { display: block; width: 100%; height: 100%; }
+  .tabbar .active { color: var(--blue); font-weight: 700; }
+  .tabbar .badge { top: -2px; right: calc(50% - 24px); }
+  body:has(.tabbar) { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  body:has(.tabbar) .float-contact { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  body:has(.tabbar) .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+}

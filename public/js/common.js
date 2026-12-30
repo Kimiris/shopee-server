@@ -414,12 +414,28 @@ function shippingFor(subtotal) {
 }
 
 function updateCartBadge() {
-  const badge = document.getElementById('cart-count');
-  if (badge) {
-    const n = Cart.count();
-    badge.textContent = n;
-    badge.hidden = n === 0;
-  }
+  const n = Cart.count();
+  document.querySelectorAll('.cart-count').forEach((badge) => { badge.textContent = n; badge.hidden = n === 0; });
+}
+
+// ---------------- Thanh bấm nhanh dưới màn hình (điện thoại) ----------------
+const BAR_ICONS = {
+  home: '<path d="m4 11 8-7 8 7v9h-5v-6H9v6H4v-9Z"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>',
+  box: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',
+  bag: '<path d="M5 8h14l1 12H4L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
+};
+function barIcon(name) {
+  const box = el('span', { class: 'li', 'aria-hidden': 'true' });
+  box.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${BAR_ICONS[name]}</svg>`;
+  return box;
+}
+function tabBar() {
+  if (/checkout/.test(currentPath())) return ''; // trang thanh toán: ẩn cho đỡ vướng
+  return el('nav', { class: 'tabbar', 'aria-label': 'Bấm nhanh' },
+    [['/', 'home', 'Trang chủ', /^index/], ['/san-pham', 'grid', 'Sản phẩm', /san-pham|product/], ['/tra-cuu.html', 'box', 'Tra đơn', /tra-cuu|order/]].map(([href, ico, label, on]) =>
+      el('a', { href, class: on.test(currentFile()) ? 'active' : '' }, barIcon(ico), label)),
+    el('button', { type: 'button', onclick: openDrawer }, barIcon('bag'), 'Giỏ hàng', el('b', { class: 'badge cart-count', hidden: true }, '0')));
 }
 
 // ---------------- Header ----------------
@@ -487,11 +503,12 @@ function renderHeader() {
             'button',
             { class: 'icon-btn', 'aria-label': 'Giỏ hàng', onclick: openDrawer },
             '🛒',
-            el('span', { class: 'badge', id: 'cart-count', hidden: true }, '0')
+            el('span', { class: 'badge cart-count', id: 'cart-count', hidden: true }, '0')
           )
         )
       )
-    )
+    ),
+    tabBar()
   );
   updateCartBadge();
 }
