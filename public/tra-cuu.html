@@ -40,7 +40,9 @@
   <script src="/js/common.js"></script>
   <script src="/js/tra-don.js"></script>
   <script>
-    startPage({ needProducts: false }).then(() => {
+    startPage({ needProducts: false });
+    // Gắn nút ngay, không đợi trang tải xong: mạng chậm bấm sớm vẫn tra được
+    {
       const kq = document.getElementById('ket-qua'), fMa = document.getElementById('f-ma'), fSdt = document.getElementById('f-sdt');
       const baoLoi = (chu) => kq.replaceChildren(el('div', { class: 'error', style: 'margin:0' }, chu));
       document.querySelectorAll('#cach .chip').forEach((c) => c.addEventListener('click', () => {
@@ -70,7 +72,7 @@
         const co = ds.filter(Boolean);
         if (co.length) document.getElementById('mine').replaceChildren(el('div', { class: 'panel', style: 'margin-bottom:20px' }, el('h2', {}, 'Đơn đã đặt trên máy này'), ...co.map(dongDon)));
       });
-    });
+    }
   </script>
 </body>
 </html>
