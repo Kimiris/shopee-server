@@ -18,7 +18,7 @@
             <div class="field"><label for="name">Họ và tên *</label><input id="name" name="name" autocomplete="name" required></div>
             <div class="field"><label for="phone">Số điện thoại *</label><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></div>
           </div>
-          <div class="field"><label for="address">Địa chỉ nhận hàng *</label><input id="address" name="address" autocomplete="street-address" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" required></div>
+          <div id="o-dia-chi"></div>
           <div class="field"><label for="email">Email <small style="font-weight:400;color:var(--muted)">(không bắt buộc – nhận xác nhận đơn hàng)</small></label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="ban@gmail.com"></div>
           <label class="check-row" style="display:flex;gap:8px;align-items:flex-start;margin:-4px 0 14px;font-size:14px;color:var(--muted);cursor:pointer"><input type="checkbox" name="subscribe" style="margin-top:3px"> Nhận email hàng mới và ưu đãi (hủy bất cứ lúc nào)</label>
           <div class="field"><label for="note">Ghi chú</label><textarea id="note" name="note" rows="2" placeholder="Ví dụ: giao giờ hành chính, gọi trước khi giao…"></textarea></div>
@@ -61,6 +61,8 @@
   <script src="/js/site-rules.js"></script>
   <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
+  <script src="/js/dia-chi.js"></script>
+  <script src="/js/o-dia-chi.js"></script>
   <script>
     // Mở lại giỏ hàng từ link trong email nhắc (checkout.html?gio=...)
     const GIO_KEY = 'gio-nhac';
@@ -78,6 +80,7 @@
     restoring.then(() => startPage()).then(() => {
       const form = document.getElementById('form');
       const errorBox = document.getElementById('error');
+      const diaChi = taoODiaChi(document.getElementById('o-dia-chi'));
 
       // Tắt lựa chọn QR nếu shop chưa cấu hình ngân hàng
       if (!CONFIG.qrEnabled) {
@@ -178,6 +181,11 @@
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         errorBox.hidden = true;
+        if (!diaChi.kiemTra()) {
+          errorBox.textContent = 'Địa chỉ chưa đủ để giao hàng. Bạn xem các ô báo đỏ nhé.';
+          errorBox.hidden = false;
+          return;
+        }
         const btn = document.getElementById('submit');
         btn.disabled = true;
         btn.textContent = 'Đang đặt hàng…';
@@ -189,7 +197,7 @@
               customer: {
                 name: form.elements.name.value,
                 phone: form.elements.phone.value,
-                address: form.elements.address.value,
+                diaChi: diaChi.lay(),
                 note: form.elements.note.value,
                 email: form.elements.email.value.trim(),
               },

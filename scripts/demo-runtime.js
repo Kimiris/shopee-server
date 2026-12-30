@@ -134,14 +134,17 @@ api = async function (url, options = {}) {
     return demoMa(body.code, tam, tam >= ship.freeFrom ? 0 : ship.fee, body.phone);
   }
 
+  if ((m = url.match(/^\/du-lieu\/dia-chi\/(\w+)\.json$/))) return DEMO_DIA_CHI[m[1]] || fail('Bản xem thử chỉ có Hà Nội và TP. Hồ Chí Minh.');
+
   if (url === '/api/orders' && method === 'POST') {
     const c = body.customer || {};
     const name = String(c.name || '').trim();
     const phone = String(c.phone || '').replace(/[\s.-]/g, '');
-    const address = String(c.address || '').trim();
+    const dc = dcKiemTra(c.diaChi || {}, DEMO_DIA_CHI.tinh, DEMO_DIA_CHI[(c.diaChi || {}).tinh]);
+    const address = dc.address;
     if (name.length < 2) fail('Vui lòng nhập họ tên.');
     if (!/^(0|\+84)\d{9}$/.test(phone)) fail('Số điện thoại không hợp lệ.');
-    if (address.length < 10) fail('Vui lòng nhập địa chỉ đầy đủ.');
+    if (dc.loi) fail(Object.values(dc.loi)[0]);
     if (!['cod', 'qr'].includes(body.paymentMethod)) fail('Chọn phương thức thanh toán.');
     const products = demoProducts();
     const items = (body.items || []).map((it) => {

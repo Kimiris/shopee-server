@@ -54,6 +54,8 @@ ${read('public/js/site-rules.js')}
 ${read('public/js/variants.js')}
 ${read('public/js/common.js')}
 ${read('public/js/tra-tien-qr.js')}
+${read('public/js/dia-chi.js')}
+${read('public/js/o-dia-chi.js')}
 ${read('public/js/admin-site.js')}
 ${read('public/js/admin-blog.js')}
 ${read('public/js/admin-reviews.js')}
@@ -67,6 +69,7 @@ ${read('public/js/admin-luot-xem.js')}
 const DEMO_PRODUCTS = ${safe(products)};
 const DEMO_SITE = ${safe(JSON.parse(read('data/site.json')))};
 const DEMO_POSTS = ${safe(JSON.parse(read('data/posts.json')))};
+const DEMO_DIA_CHI = ${safe(Object.fromEntries(['tinh', '01', '79'].map((k) => [k, JSON.parse(read(`public/du-lieu/dia-chi/${k}.json`))])))}; // bản xem thử chỉ kèm Hà Nội, TP. Hồ Chí Minh
 const DEMO_VIEWS = ${safe(views)};
 ${read('scripts/demo-runtime.js')}
 </script>

@@ -320,13 +320,24 @@ app.get('/api/products', (req, res) => {
 });
 
 // Tạo đơn hàng mới
+// Địa chỉ giao hàng: tỉnh/thành và phường/xã phải có thật trong danh sách (xem public/js/dia-chi.js)
+const { dcKiemTra } = require('./public/js/dia-chi.js');
+const docDiaChi = (ten) => JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'du-lieu', 'dia-chi', `${ten}.json`), 'utf8'));
+const DS_TINH = docDiaChi('tinh');
+function kiemTraDiaChi(d) {
+  if (!d || typeof d !== 'object') return { loi: 'Bạn tải lại trang rồi chọn tỉnh/thành, phường/xã giúp shop nhé.' };
+  const tinh = DS_TINH.find((t) => t[0] === String(d.tinh || ''));
+  const { address, loi } = dcKiemTra(d, DS_TINH, tinh ? docDiaChi(tinh[0]) : []);
+  return loi ? { loi: Object.values(loi)[0] } : { address };
+}
+
 app.post('/api/orders', (req, res) => {
   const { customer = {}, items = [], paymentMethod } = req.body || {};
 
   // 1. Kiểm tra thông tin khách
   const name = String(customer.name || '').trim();
   const phone = String(customer.phone || '').replace(/[\s.-]/g, '');
-  const address = String(customer.address || '').trim();
+  const { address, loi: loiDiaChi } = kiemTraDiaChi(customer.diaChi);
   const note = String(customer.note || '').trim().slice(0, 500);
   const email = String(customer.email || '').trim().toLowerCase().slice(0, 120);
   if (email && !emailer.isEmail(email)) return res.status(400).json({ error: 'Email chưa đúng.' });
@@ -334,7 +345,7 @@ app.post('/api/orders', (req, res) => {
   if (name.length < 2) return res.status(400).json({ error: 'Vui lòng nhập họ tên.' });
   if (!/^(0|\+84)\d{9}$/.test(phone))
     return res.status(400).json({ error: 'Số điện thoại không hợp lệ.' });
-  if (address.length < 10) return res.status(400).json({ error: 'Vui lòng nhập địa chỉ đầy đủ.' });
+  if (loiDiaChi) return res.status(400).json({ error: loiDiaChi });
   if (!['cod', 'qr'].includes(paymentMethod))
     return res.status(400).json({ error: 'Chọn phương thức thanh toán.' });
   if (paymentMethod === 'qr' && !QR_ENABLED)
