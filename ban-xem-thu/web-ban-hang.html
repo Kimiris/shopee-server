@@ -2196,7 +2196,9 @@ const CART_KEY = 'gio-hang';
 const Cart = {
   get() {
     try {
-      return JSON.parse(localStorage.getItem(CART_KEY)) || [];
+      const items = JSON.parse(localStorage.getItem(CART_KEY)) || [];
+      // Sản phẩm shop đã xóa mà còn trong giỏ cũ: bỏ ra, kẻo cả đơn bị từ chối
+      return PRODUCTS.length ? items.filter((i) => findProduct(i.id)) : items;
     } catch {
       return [];
     }

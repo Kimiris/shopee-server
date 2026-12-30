@@ -360,7 +360,7 @@ app.post('/api/orders', (req, res) => {
   for (const it of items) {
     const p = products.find((x) => x.id === it.id);
     const qty = Number.parseInt(it.qty, 10);
-    if (!p) return res.status(400).json({ error: 'Có sản phẩm không còn tồn tại.' });
+    if (!p) return res.status(400).json({ error: 'Có sản phẩm trong giỏ shop không còn bán. Bạn tải lại trang rồi đặt lại nhé.' });
     if (!Number.isInteger(qty) || qty < 1 || qty > 20)
       return res.status(400).json({ error: 'Số lượng không hợp lệ.' });
     const color = String(it.color || '');
