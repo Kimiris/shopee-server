@@ -102,6 +102,19 @@
         ...Object.entries(options).map(([v, label]) => el('option', { value: v, selected: v === value }, label)));
     }
 
+    // Chép tin báo đã gửi hàng rồi mở Zalo của khách
+    function baoKhach(o) {
+      const tin = `Chào ${o.customer.name.trim().split(/\s+/).pop()}, ${CONFIG.shopName} đã gửi đơn ${o.code} qua Viettel Post, mã vận đơn ${o.maVanDon}. Xem đơn tại: ${location.origin}/order.html?code=${o.code}`;
+      const t = el('textarea', { style: 'position:fixed;top:0;opacity:0' }, tin);
+      document.body.append(t); t.select();
+      const ok = document.execCommand('copy'); t.remove();
+      toast(ok ? 'Đã chép tin nhắn, dán vào Zalo nhé' : 'Máy không cho chép tự động');
+      window.open(`https://zalo.me/${o.customer.phone.replace(/^\+84/, '0')}`, '_blank', 'noopener');
+    }
+
+    // Đang gõ dở mã vận đơn thì không vẽ lại danh sách, kẻo mất chữ
+    const dangGoVanDon = () => { const o = document.activeElement; return !!o?.classList.contains('o-van-don') && o.value !== o.dataset.ma; };
+
     function renderOrders(orders) {
       const today = new Date().toDateString();
       const active = orders.filter((o) => o.status !== 'da_huy');
@@ -152,7 +165,10 @@
                       selectFor(o.code, o.paymentStatus, PAYMENT_LABEL, 'paymentStatus'),
                       o.transactions?.length ? el('div', { style: 'font-size:12px;color:var(--muted);margin-top:4px' },
                         `Đã nhận ${formatVND(o.transactions.reduce((s, t) => s + t.amount, 0))}`) : ''),
-                    el('td', {}, selectFor(o.code, o.status, STATUS_LABEL, 'status'))
+                    el('td', {}, selectFor(o.code, o.status, STATUS_LABEL, 'status'),
+                      o.status === 'da_huy' ? '' : el('input', { class: 'o-van-don', value: o.maVanDon || '', 'data-ma': o.maVanDon || '', maxlength: 40, placeholder: 'Mã vận đơn', 'aria-label': `Mã vận đơn Viettel Post của đơn ${o.code}`,
+                        onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); }, onchange: (e) => updateOrder(o.code, { maVanDon: e.target.value }) }),
+                      o.maVanDon && o.status !== 'da_huy' ? el('button', { type: 'button', class: 'btn btn-outline btn-sm', style: 'margin-top:6px', onclick: () => baoKhach(o) }, 'Báo khách qua Zalo') : '')
                   )
                 ))
               )
@@ -715,12 +731,12 @@
         try { CONFIG = await api('/api/config'); applySite(CONFIG.site); } catch {}
         if (tab !== 'orders') return showTab(tab);
         tabsNav.querySelectorAll('.admin-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'orders'));
-        renderOrders(orders);
+        if (!dangGoVanDon()) renderOrders(orders);
         // Tự làm mới mỗi 20 giây để thấy đơn mới / đơn vừa chuyển khoản
         clearInterval(refreshTimer);
         refreshTimer = setInterval(async () => {
-          if (tab !== 'orders' || document.activeElement?.tagName === 'SELECT') return;
-          try { renderOrders(await adminApi('/api/admin/orders')); } catch {}
+          if (tab !== 'orders' || ['SELECT', 'INPUT'].includes(document.activeElement?.tagName)) return;
+          try { const moi = await adminApi('/api/admin/orders'); if (tab === 'orders' && !dangGoVanDon()) renderOrders(moi); } catch {}
         }, 20000);
       } catch (e) {
         // Mất mạng hay web đang khởi động lại: giữ đăng nhập, cho bấm thử lại

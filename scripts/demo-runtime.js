@@ -92,6 +92,7 @@ function demoPublicOrder(o) {
     subtotal: o.subtotal, shippingFee: o.shippingFee, total: o.total,
     ...(o.discount ? { discount: o.discount } : {}),
     paymentMethod: o.paymentMethod, paymentStatus: o.paymentStatus, status: o.status,
+    ...(o.maVanDon ? { maVanDon: o.maVanDon } : {}),
   };
   if (o.paymentMethod === 'qr' && o.paymentStatus !== 'da_thanh_toan') {
     const qs = new URLSearchParams({ amount: o.total, addInfo: o.code, accountName: DEMO_BANK.accountName });
@@ -179,6 +180,11 @@ api = async function (url, options = {}) {
     for (const i of items) applyStock(products.find((p) => p.id === i.id), i, -1);
     demoSaveProducts(products);
     return { code, total };
+  }
+
+  if (url === '/api/tra-don') {
+    const kq = timDon(demoLoad(DEMO_ORDERS_KEY, []), body.phone, body.name);
+    return kq.error ? fail(kq.error) : kq.orders;
   }
 
   if ((m = url.match(/^\/api\/orders\/([^/]+)$/))) {
@@ -331,6 +337,7 @@ api = async function (url, options = {}) {
         o.status = body.status;
         if (body.status === 'hoan_thanh' && o.paymentMethod === 'cod') o.paymentStatus = 'da_thanh_toan';
       }
+      if (body.maVanDon !== undefined) { o.maVanDon = body.maVanDon.trim().toUpperCase(); if (o.maVanDon && ['moi', 'dang_chuan_bi'].includes(o.status)) o.status = 'dang_giao'; }
       if (body.paymentStatus) o.paymentStatus = body.paymentStatus;
       demoSave(DEMO_ORDERS_KEY, orders);
       return o;

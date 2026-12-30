@@ -277,6 +277,7 @@ function publicOrder(order) {
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
     status: order.status,
+    ...(order.maVanDon ? { maVanDon: order.maVanDon } : {}),
   };
   if (order.paymentMethod === 'qr' && order.paymentStatus !== 'da_thanh_toan' && QR_ENABLED) {
     view.qr = {
@@ -422,6 +423,7 @@ app.post('/api/orders', (req, res) => {
 });
 
 // Khách xem đơn (trang order.html tự hỏi lại mỗi vài giây để biết đã thanh toán chưa)
+require('./tra-don')({ getOrders }).routes(app); // quên mã đơn: tra bằng số điện thoại + tên
 app.get('/api/orders/:code', (req, res) => {
   const order = getOrders().find((o) => o.code === String(req.params.code).toUpperCase());
   if (!order) return res.status(404).json({ error: 'Không tìm thấy đơn hàng.' });
@@ -590,7 +592,14 @@ app.patch('/api/admin/orders/:code', requireAdmin, (req, res) => {
   const order = orders.find((o) => o.code === req.params.code);
   if (!order) return res.status(404).json({ error: 'Không tìm thấy đơn' });
 
-  const { status, paymentStatus } = req.body || {};
+  const { status, paymentStatus, maVanDon } = req.body || {};
+  // Mã vận đơn Viettel Post: có mã nghĩa là đã gửi hàng
+  if (maVanDon !== undefined) {
+    const ma = String(maVanDon).replace(/\s+/g, '').toUpperCase();
+    if (ma && !/^[A-Z0-9.-]{5,40}$/.test(ma)) return res.status(400).json({ error: 'Mã vận đơn chưa đúng.' });
+    order.maVanDon = ma;
+    if (ma && ['moi', 'dang_chuan_bi'].includes(order.status)) order.status = 'dang_giao';
+  }
   if (status !== undefined) {
     if (!STATUSES.includes(status)) return res.status(400).json({ error: 'Trạng thái không hợp lệ' });
     // Hủy đơn thì trả hàng lại kho; mở lại đơn đã hủy thì trừ kho lần nữa

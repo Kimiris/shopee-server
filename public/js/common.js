@@ -444,7 +444,8 @@ function renderHeader() {
         CATEGORIES.map((c) =>
           el('a', { href: catUrl(c), class: current === c.id ? 'active' : '' },
             el('span', { class: 'nav-emoji', 'aria-hidden': 'true' }, c.emoji || ''), c.name)))),
-    blogOn() ? el('a', { href: urls.blog(), class: /blog|bai-viet/.test(currentFile()) ? 'active' : '' }, blogTitle()) : ''
+    blogOn() ? el('a', { href: urls.blog(), class: /blog|bai-viet/.test(currentFile()) ? 'active' : '' }, blogTitle()) : '',
+    el('a', { href: '/tra-cuu.html', class: 'nav-tra-don' }, '📦 Tra đơn hàng')
   );
 
   const search = el(
@@ -481,6 +482,7 @@ function renderHeader() {
           'div',
           { class: 'header-actions' },
           search,
+          el('a', { class: 'nut-tra-don', href: '/tra-cuu.html' }, el('span', { 'aria-hidden': 'true' }, '📦'), 'Tra đơn'),
           el(
             'button',
             { class: 'icon-btn', 'aria-label': 'Giỏ hàng', onclick: openDrawer },

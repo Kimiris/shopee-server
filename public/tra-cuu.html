@@ -10,16 +10,26 @@
   <div id="site-header"></div>
 
   <main class="order-wrap" style="max-width:560px">
+    <div id="mine"></div>
     <div class="panel">
       <h2>Tra cứu đơn hàng</h2>
-      <form id="f">
+      <div class="chips" id="cach" style="margin-bottom:18px">
+        <button type="button" class="chip active" data-cach="ma" aria-pressed="true">Có mã đơn</button>
+        <button type="button" class="chip" data-cach="sdt" aria-pressed="false">Quên mã đơn</button>
+      </div>
+      <form id="f-ma">
         <div class="field">
           <label for="code">Mã đơn hàng</label>
-          <input id="code" name="code" placeholder="Ví dụ: DH7K2M9QXA" required style="text-transform:uppercase">
+          <input id="code" name="code" placeholder="Ví dụ: DH7K2M9QXA" required autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase">
         </div>
         <button class="btn btn-primary btn-block">Tra cứu</button>
       </form>
-      <div id="mine"></div>
+      <form id="f-sdt" hidden>
+        <div class="field"><label for="phone">Số điện thoại đặt hàng</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required></div>
+        <div class="field"><label for="name">Họ tên người nhận</label><input id="name" name="name" autocomplete="name" placeholder="Như khi đặt hàng, không cần dấu" required></div>
+        <button class="btn btn-primary btn-block">Tìm đơn của tôi</button>
+      </form>
+      <div id="ket-qua" role="status" style="margin-top:16px"></div>
     </div>
   </main>
 
@@ -28,20 +38,36 @@
   <script src="/js/site-rules.js"></script>
   <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
+  <script src="/js/tra-don.js"></script>
   <script>
     startPage({ needProducts: false }).then(() => {
-      document.getElementById('f').addEventListener('submit', (e) => {
+      const kq = document.getElementById('ket-qua'), fMa = document.getElementById('f-ma'), fSdt = document.getElementById('f-sdt');
+      const baoLoi = (chu) => kq.replaceChildren(el('div', { class: 'error', style: 'margin:0' }, chu));
+      document.querySelectorAll('#cach .chip').forEach((c) => c.addEventListener('click', () => {
+        document.querySelectorAll('#cach .chip').forEach((x) => { x.classList.toggle('active', x === c); x.setAttribute('aria-pressed', x === c); });
+        fMa.hidden = c.dataset.cach !== 'ma'; fSdt.hidden = !fMa.hidden; kq.replaceChildren();
+      }));
+      const gui = (form, viec) => form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        navigate('/order.html?code=' + encodeURIComponent(e.target.code.value.trim().toUpperCase()));
+        const nut = form.querySelector('.btn');
+        nut.disabled = true;
+        try { await viec(form.elements); } catch (er) { baoLoi(er.message); } finally { nut.disabled = false; }
       });
-      // Các đơn khách đã đặt trên máy này
-      const mine = JSON.parse(localStorage.getItem('don-cua-toi') || '[]');
-      if (mine.length) {
-        document.getElementById('mine').replaceChildren(
-          el('h3', { style: 'margin-top:24px;font-size:16px' }, 'Đơn bạn đã đặt trên máy này'),
-          ...mine.map((c) => el('a', { href: `/order.html?code=${c}`, class: 'bank-row' }, el('b', {}, c), el('span', {}, 'Xem →')))
-        );
-      }
+      gui(fMa, async (f) => {
+        const { code } = await api(`/api/orders/${encodeURIComponent(f.code.value.trim().toUpperCase())}`);
+        navigate(`/order.html?code=${code}`);
+      });
+      gui(fSdt, async (f) => {
+        const ds = await api('/api/tra-don', { method: 'POST', body: JSON.stringify({ phone: f.phone.value, name: f.name.value }) });
+        kq.replaceChildren(el('h3', { style: 'margin:0 0 4px;font-size:16px' }, `Tìm thấy ${ds.length} đơn`), ...ds.map(dongDon));
+      });
+      // Các đơn khách đã đặt trên máy này, kèm tình trạng mới nhất
+      let mine = [];
+      try { mine = JSON.parse(localStorage.getItem('don-cua-toi') || '[]').slice(0, 5); } catch {}
+      Promise.all(mine.map((c) => api(`/api/orders/${encodeURIComponent(c)}`).catch(() => null))).then((ds) => {
+        const co = ds.filter(Boolean);
+        if (co.length) document.getElementById('mine').replaceChildren(el('div', { class: 'panel', style: 'margin-bottom:20px' }, el('h2', {}, 'Đơn đã đặt trên máy này'), ...co.map(dongDon)));
+      });
     });
   </script>
 </body>

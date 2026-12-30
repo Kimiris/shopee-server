@@ -19,6 +19,7 @@
   <script src="/js/variants.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/tra-tien-qr.js"></script>
+  <script src="/js/tra-don.js"></script>
   <script>
     const code = (param('code') || '').toUpperCase();
     const main = document.getElementById('main');
@@ -42,13 +43,21 @@
       const waitingQR = o.qr && o.status !== 'da_huy';
       const paid = o.paymentStatus === 'da_thanh_toan';
 
+      const tieuDe = { da_huy: ['✕', 'Đơn đã hủy'], dang_giao: ['🚚', 'Đơn đang được giao'], hoan_thanh: ['✅', 'Đã giao hàng'] }[o.status];
       const hero = el('div', { class: 'status-hero' },
-        el('div', { class: 'big' }, paid ? '✅' : waitingQR ? '📱' : '🎉'),
-        el('h1', {}, paid ? 'Thanh toán thành công!' : waitingQR ? (laDienThoai() ? 'Chuyển khoản để hoàn tất' : 'Quét mã để thanh toán') : 'Đặt hàng thành công!'),
+        el('div', { class: 'big' }, tieuDe ? tieuDe[0] : paid ? '✅' : waitingQR ? '📱' : '🎉'),
+        el('h1', {}, tieuDe ? tieuDe[1] : paid ? 'Thanh toán thành công!' : waitingQR ? (laDienThoai() ? 'Chuyển khoản để hoàn tất' : 'Quét mã để thanh toán') : 'Đặt hàng thành công!'),
         el('p', {}, 'Mã đơn: ', el('b', {}, o.code), ' ', copyBtn(o.code))
       );
 
       const blocks = [hero];
+      if (!waitingQR && o.status !== 'da_huy') blocks.push(buocDon(o));
+      if (o.maVanDon && o.status !== 'da_huy') blocks.push(el('div', { class: 'panel', style: 'margin-bottom:20px' },
+        el('h2', {}, 'Vận chuyển'),
+        el('div', { class: 'bank-row' }, el('span', {}, 'Đơn vị'), el('b', {}, 'Viettel Post')),
+        el('div', { class: 'bank-row' }, el('span', {}, 'Mã vận đơn'), el('div', {}, el('b', {}, o.maVanDon), copyBtn(o.maVanDon))),
+        el('a', { href: LINK_VIETTEL_POST, target: '_blank', rel: 'noopener', class: 'btn btn-primary btn-block', style: 'margin-top:16px' }, 'Xem hành trình ở Viettel Post'),
+        el('p', { class: 'muted', style: 'margin:10px 0 0' }, 'Bạn sao chép mã vận đơn, rồi dán vào ô tra cứu của Viettel Post.')));
 
       if (waitingQR) {
         blocks.push(
@@ -69,9 +78,9 @@
             )
           )
         );
-      } else if (paid) {
+      } else if (paid && ['moi', 'dang_chuan_bi'].includes(o.status)) {
         blocks.push(el('div', { class: 'success-box', style: 'margin-bottom:20px' }, 'Shop đã nhận được tiền và đang chuẩn bị hàng cho bạn. Cảm ơn bạn! 🙌'));
-      } else if (o.paymentMethod === 'cod' && o.status !== 'da_huy') {
+      } else if (o.paymentMethod === 'cod' && ['moi', 'dang_chuan_bi'].includes(o.status)) {
         blocks.push(el('div', { class: 'success-box', style: 'margin-bottom:20px' }, `Bạn sẽ thanh toán ${formatVND(o.total)} khi nhận hàng. Shop sẽ gọi xác nhận trong thời gian sớm nhất.`));
       }
 
@@ -89,6 +98,7 @@
           o.discount ? el('div', { class: 'sum-row sum-giam' }, el('span', {}, `Mã ${o.discount.code}`), el('span', {}, `-${formatVND(o.discount.amount)}`)) : '',
           el('div', { class: 'sum-row sum-total' }, el('span', {}, 'Tổng cộng'), el('span', {}, formatVND(o.total)))
         ),
+        el('p', { class: 'muted', style: 'text-align:center;margin:18px 0 0' }, 'Muốn xem lại đơn, bạn bấm "Tra đơn" trên web rồi nhập mã đơn, hoặc số điện thoại và họ tên người nhận.'),
         el('p', { style: 'text-align:center;margin-top:24px' }, el('a', { href: '/san-pham', class: 'btn btn-outline' }, 'Tiếp tục mua sắm'))
       );
 

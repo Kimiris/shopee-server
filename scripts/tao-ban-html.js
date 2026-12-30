@@ -54,6 +54,7 @@ ${read('public/js/site-rules.js')}
 ${read('public/js/variants.js')}
 ${read('public/js/common.js')}
 ${read('public/js/tra-tien-qr.js')}
+${read('public/js/tra-don.js')}
 ${read('public/js/dia-chi.js')}
 ${read('public/js/o-dia-chi.js')}
 ${read('public/js/admin-site.js')}
