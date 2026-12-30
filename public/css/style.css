@@ -1089,3 +1089,11 @@ select.sort { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--lin
 .admin-tabs + div[style*="flex:1"] { display: block; }
 .admin-tab { padding: 7px 12px; }
 .admin-tab:not(.active) { background: var(--sand); }
+
+/* Trang thanh toán: đổi số lượng, bỏ sản phẩm ngay trong đơn */
+.summary .line-item .qty { background: var(--white); }
+.summary .remove { padding: 8px 0 2px; }
+/* Món trong giỏ/đơn: không bị ăn theo kiểu chữ của thẻ "dòng sản phẩm" trùng tên lớp */
+.line-item .line-info { display: block; padding: 0; }
+.line-item .line-info b { font-size: 14px; }
+.line-item .line-info small { color: var(--muted); font-size: 13px; max-width: none; }

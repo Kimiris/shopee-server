@@ -96,8 +96,9 @@
               el('div', { class: 'line-thumb', style: `background:${l.product.color}` }, productVisual(l.thumbProduct || l.product, 200)),
               el('div', { class: 'line-info' },
                 el('b', {}, l.product.name),
-                el('small', {}, `${variantLabel(l) || 'Số lượng'} × ${l.qty}`),
-                el('div', { class: 'line-row' }, el('span'), el('b', {}, formatVND(l.product.price * l.qty)))
+                el('small', {}, variantLabel(l)),
+                el('div', { class: 'line-row' }, qtyControl(l.qty, (q) => Cart.setQty(l, q)), el('b', {}, formatVND(l.product.price * l.qty))),
+                el('button', { type: 'button', class: 'remove', 'aria-label': `Bỏ ${l.product.name} khỏi đơn`, onclick: () => Cart.setQty(l, 0) }, '✕ Bỏ sản phẩm này')
               )
             )
           )
@@ -109,6 +110,10 @@
         document.getElementById('total').textContent = formatVND(sub + ship);
       }
       drawSummary();
+      // Enter trong ô số lượng: chỉ đổi số lượng, không gửi đơn
+      document.getElementById('lines')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); }
+      });
       if (sessionStorage.getItem('gio-email')) form.elements.email.value = sessionStorage.getItem('gio-email');
       if (sessionStorage.getItem('gio-name') && !form.elements.name.value) form.elements.name.value = sessionStorage.getItem('gio-name');
       // Khách đã nhập email: lưu giỏ hàng để nhắc nếu khách chưa đặt xong (gửi lại khi sửa giỏ)
