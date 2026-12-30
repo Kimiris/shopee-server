@@ -978,6 +978,25 @@ app.use((req, res) => {
   }
 }
 
+// Link cũ trong bài viết mẫu trỏ tới sản phẩm mẫu đã xóa (noi-dung-them/duong-dan-cu.json):
+// gắn đường dẫn cũ vào sản phẩm thật tương đương để link tự chuyển (301) sang sản phẩm đó
+{
+  let preset = {};
+  try { preset = JSON.parse(fs.readFileSync(path.join(__dirname, 'noi-dung-them', 'duong-dan-cu.json'), 'utf8')); } catch {}
+  const ps = getProducts();
+  let changed = false;
+  for (const [id, olds] of Object.entries(preset)) {
+    const p = ps.find((x) => x.id === id);
+    if (!p) continue;
+    for (const o of olds) {
+      if (p.slug === o || (p.oldSlugs || []).includes(o) || ps.some((x) => x !== p && (x.slug === o || x.id === o))) continue;
+      p.oldSlugs = [...(p.oldSlugs || []), o].slice(-20);
+      changed = true;
+    }
+  }
+  if (changed) { saveProducts(ps); console.log('[đường dẫn] Đã nối link cũ sang sản phẩm thật.'); }
+}
+
 // Tiêu đề Google soạn sẵn theo bảng từ khóa (noi-dung-them/tieu-de-seo.json): điền 1 lần cho sản phẩm chưa có
 {
   let preset = {};

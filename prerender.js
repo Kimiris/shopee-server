@@ -4,7 +4,8 @@
 //  sẽ chỉ thấy trang trống, nên máy chủ in sẵn nội dung chính (tiêu đề, mô tả, FAQ,
 //  danh sách sản phẩm, link) vào HTML. Khi trang chạy xong, JavaScript vẽ lại y như cũ.
 // =============================================================
-const { urls, legalLines } = require('./public/js/site-rules.js');
+const { urls, legalLines, contentLink } = require('./public/js/site-rules.js');
+let linkData = null; // sản phẩm, danh mục… của lần in trang hiện tại (để sửa link trong bài)
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -23,7 +24,10 @@ function inline(text) {
     if (m[1] != null) out += `<strong>${inline(m[1])}</strong>`;
     else if (m[2] != null) out += `<em>${inline(m[2])}</em>`;
     else if (m[4] != null) out += SAFE_IMG.test(m[4]) ? `<img src="${esc(m[4])}" alt="${esc(m[3])}" loading="lazy">` : esc(m[0]);
-    else if (SAFE_LINK.test(m[6])) out += `<a href="${esc(m[6])}">${inline(m[5])}</a>`;
+    else if (SAFE_LINK.test(m[6])) {
+      const l = contentLink(m[6], linkData);
+      out += l.dead ? inline(m[5]) : `<a href="${esc(l.href)}">${inline(m[5])}</a>`;
+    }
     else out += esc(m[5]);
     last = re.lastIndex;
   }
@@ -106,6 +110,7 @@ function footerLinks(site, posts) {
 
 // file: tên trang; params: bộ lọc (id, cat, act, p…); fillVars: thay {mien_phi_ship}…
 function prerender(file, params, ctx, html, fillVars) {
+  linkData = { products: ctx.products, categories: ctx.site.categories, lines: ctx.site.lines, pages: ctx.site.pages };
   const { site, products, posts } = ctx;
   const q = params || {};
   const txt = (t) => fillVars(t || '', site);
