@@ -57,6 +57,8 @@ ${read('public/js/tra-tien-qr.js')}
 ${read('public/js/admin-site.js')}
 ${read('public/js/admin-blog.js')}
 ${read('public/js/admin-reviews.js')}
+${read('public/js/ma-giam-gia.js')}
+${read('public/js/admin-ma-giam-gia.js')}
 ${read('public/js/admin-video.js')}
 ${read('public/js/admin-doanh-thu.js')}
 ${read('public/js/admin-luot-xem.js')}

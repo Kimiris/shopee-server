@@ -249,7 +249,8 @@ ${p.excerpt ? `<p style="margin:6px 0 8px;font-size:14px;line-height:1.55;color:
     if (subscribe) addSub(email);
     const lines = order.items.map((i) => `<tr><td style="padding:6px 0;font-size:14px">${esc(i.name)}${[i.color, i.size].filter(Boolean).length ? ` <span style="color:#777">(${esc([i.color, i.size].filter(Boolean).join(' · '))})</span>` : ''} × ${i.qty}</td><td align="right" style="padding:6px 0;font-size:14px;white-space:nowrap">${vnd(i.price * i.qty)}</td></tr>`).join('');
     const body = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines}
-<tr><td style="padding:6px 0;font-size:14px;color:#777">Phí vận chuyển</td><td align="right" style="font-size:14px;color:#777">${order.shippingFee ? vnd(order.shippingFee) : 'Miễn phí'}</td></tr>
+<tr><td style="padding:6px 0;font-size:14px;color:#777">Phí vận chuyển</td><td align="right" style="font-size:14px;color:#777">${order.shippingFee ? vnd(order.shippingFee) : 'Miễn phí'}</td></tr>${order.discount ? `
+<tr><td style="padding:6px 0;font-size:14px;color:#777">Mã giảm giá ${esc(order.discount.code)}</td><td align="right" style="font-size:14px;color:#777">-${vnd(order.discount.amount)}</td></tr>` : ''}
 <tr><td style="padding:10px 0;font-size:16px;font-weight:bold;border-top:1px solid #eee">Tổng cộng</td><td align="right" style="font-size:16px;font-weight:bold;border-top:1px solid #eee;color:#ff6b1a">${vnd(order.total)}</td></tr></table>
 <p style="font-size:14px;line-height:1.6;color:#444">Giao tới: <b>${esc(order.customer.name)}</b> – ${esc(order.customer.phone)}<br>${esc(order.customer.address)}<br>Thanh toán: ${order.paymentMethod === 'qr' ? 'Chuyển khoản QR' : 'Tiền mặt khi nhận hàng (COD)'}</p>`;
     send({

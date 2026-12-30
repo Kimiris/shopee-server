@@ -90,6 +90,7 @@ function demoPublicOrder(o) {
   const view = {
     code: o.code, createdAt: o.createdAt, customerName: o.customer.name, items: o.items,
     subtotal: o.subtotal, shippingFee: o.shippingFee, total: o.total,
+    ...(o.discount ? { discount: o.discount } : {}),
     paymentMethod: o.paymentMethod, paymentStatus: o.paymentStatus, status: o.status,
   };
   if (o.paymentMethod === 'qr' && o.paymentStatus !== 'da_thanh_toan') {
@@ -117,6 +118,20 @@ api = async function (url, options = {}) {
     const p = demoPosts().find((x) => x.slug === slug && x.published);
     if (!p) fail('Không tìm thấy bài viết');
     return p;
+  }
+
+  // Mã giảm giá (bản xem thử): cùng luật với web thật
+  const MA = 'nomadx-demo-ma';
+  const demoMa = (code, subtotal, shippingFee, phone) => {
+    const ma = demoLoad(MA, []).find((x) => x.code === String(code || '').trim().toUpperCase());
+    const kq = maTinh(ma, { subtotal, shippingFee, phone, orders: demoLoad(DEMO_ORDERS_KEY, []) });
+    if (kq.error) fail(kq.error);
+    return { id: ma.id, code: ma.code, amount: kq.amount, label: maMoTa(ma), canSdt: kq.canSdt };
+  };
+  if (url === '/api/ma-giam-gia/kiem-tra') {
+    const products = demoProducts(), ship = demoSite(products).shipping;
+    const tam = (body.items || []).reduce((s, i) => s + (products.find((p) => p.id === i.id)?.price || 0) * i.qty, 0);
+    return demoMa(body.code, tam, tam >= ship.freeFrom ? 0 : ship.fee, body.phone);
   }
 
   if (url === '/api/orders' && method === 'POST') {
@@ -147,18 +162,20 @@ api = async function (url, options = {}) {
     const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
     const ship = demoSite(products).shipping;
     const shippingFee = subtotal >= ship.freeFrom ? 0 : ship.fee;
+    const discount = body.maGiamGia ? demoMa(body.maGiamGia, subtotal, shippingFee, phone) : null;
+    const total = subtotal + shippingFee - (discount ? discount.amount : 0);
     const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     const code = 'DH' + Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
     const orders = demoLoad(DEMO_ORDERS_KEY, []);
     orders.push({
       code, createdAt: new Date().toISOString(), customer: { name, phone, address, note: c.note || '' },
-      items, subtotal, shippingFee, total: subtotal + shippingFee, paymentMethod: body.paymentMethod,
+      items, subtotal, shippingFee, ...(discount ? { discount } : {}), total, paymentMethod: body.paymentMethod,
       paymentStatus: 'chua_thanh_toan', status: 'moi', transactions: [],
     });
     demoSave(DEMO_ORDERS_KEY, orders);
     for (const i of items) applyStock(products.find((p) => p.id === i.id), i, -1);
     demoSaveProducts(products);
-    return { code, total: subtotal + shippingFee };
+    return { code, total };
   }
 
   if ((m = url.match(/^\/api\/orders\/([^/]+)$/))) {
@@ -258,6 +275,19 @@ api = async function (url, options = {}) {
       if (method === 'DELETE') demoSave(RV, list.filter((r) => r.id !== m[1]));
       else demoSave(RV, list.map((r) => (r.id === m[1] ? { ...r, approved: Boolean(body.approved) } : r)));
       return { ok: true };
+    }
+    if (url.startsWith('/api/admin/ma-giam-gia')) {
+      const ds = demoLoad(MA, []), id = url.split('/')[4], cu = ds.find((x) => x.id === id);
+      const xem = (x) => { const d = maLuotDung(x, orders); return { ...x, moTa: maMoTa(x), daDung: d.length, daGiam: d.reduce((s, o) => s + o.discount.amount, 0), doanhThu: d.reduce((s, o) => s + o.total, 0) }; };
+      if (method === 'GET') return { list: ds.map(xem), khach: maDanhSachKhach(orders, demoLoad(SB, []).map((s) => s.email)) };
+      if (url.endsWith('/da-gui')) { cu.daGui = [...new Set([...(cu.daGui || []), body.toi])]; demoSave(MA, ds); return { ok: true }; }
+      if (method === 'DELETE') { demoSave(MA, ds.filter((x) => x !== cu)); return { ok: true }; }
+      const moi = maLamSach(body, fail);
+      if (ds.some((x) => x.code === moi.code && x !== cu)) fail(`Mã ${moi.code} đã có rồi, đặt tên khác nhé.`);
+      const ma = cu ? Object.assign(cu, moi) : { id: String(Date.now()), createdAt: new Date().toISOString(), daGui: [], ...moi };
+      if (!cu) ds.unshift(ma);
+      demoSave(MA, ds);
+      return xem(ma);
     }
     if (url === '/api/admin/subscribers') return demoLoad(SB, []);
     if ((m = url.match(/^\/api\/admin\/subscribers\/(.+)$/))) { demoSave(SB, demoLoad(SB, []).filter((x) => x.email !== decodeURIComponent(m[1]))); return { ok: true }; }

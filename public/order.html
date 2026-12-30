@@ -86,6 +86,7 @@
             el('div', { class: 'sum-row' }, el('span', {}, `${i.name}${variantLabel(i) ? ` (${variantLabel(i)})` : ''} × ${i.qty}`), el('span', {}, formatVND(i.price * i.qty)))
           ),
           el('div', { class: 'sum-row' }, el('span', {}, 'Phí vận chuyển'), el('span', {}, o.shippingFee ? formatVND(o.shippingFee) : 'Miễn phí')),
+          o.discount ? el('div', { class: 'sum-row sum-giam' }, el('span', {}, `Mã ${o.discount.code}`), el('span', {}, `-${formatVND(o.discount.amount)}`)) : '',
           el('div', { class: 'sum-row sum-total' }, el('span', {}, 'Tổng cộng'), el('span', {}, formatVND(o.total)))
         ),
         el('p', { style: 'text-align:center;margin-top:24px' }, el('a', { href: '/san-pham', class: 'btn btn-outline' }, 'Tiếp tục mua sắm'))

@@ -145,6 +145,7 @@ module.exports.newOrderText = (o, adminUrl) => [
   '',
   ...o.items.map((i) => `• ${i.qty} × ${esc(i.name)}${[i.color, i.size].filter(Boolean).length ? ` (${esc([i.color, i.size].filter(Boolean).join(' / '))})` : ''} – ${money(i.price * i.qty)}`),
   `Phí ship: ${o.shippingFee ? money(o.shippingFee) : 'miễn phí'}`,
+  o.discount ? `🎟️ Mã ${esc(o.discount.code)}: -${money(o.discount.amount)}` : '',
   '',
   `👉 <a href="${esc(adminUrl)}">Mở trang quản lý</a>`,
 ].filter((l, k, a) => l !== '' || (a[k - 1] !== '' && k > 0)).join('\n');

@@ -40,8 +40,14 @@
       <aside class="panel summary">
         <h2>Đơn hàng của bạn</h2>
         <div id="lines"></div>
+        <div class="ma-nhap">
+          <label for="ma">Mã giảm giá</label>
+          <div class="ma-nhap-o"><input id="ma" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Nhập mã nếu có"><button type="button" class="btn btn-outline" id="ma-nut">Áp dụng</button></div>
+          <p id="ma-tin" role="status" hidden></p>
+        </div>
         <div class="sum-row"><span>Tạm tính</span><span id="subtotal"></span></div>
         <div class="sum-row"><span>Phí vận chuyển</span><span id="ship"></span></div>
+        <div class="sum-row sum-giam" id="giam-dong" hidden><span id="giam-ten"></span><span id="giam"></span></div>
         <div class="sum-row sum-total"><span>Tổng cộng</span><span id="total"></span></div>
         <div id="error" class="error" hidden style="margin-top:14px"></div>
         <button class="btn btn-primary btn-block" id="submit" style="margin-top:14px;padding:15px">Đặt hàng</button>
@@ -81,6 +87,31 @@
         opt.querySelector('small').textContent = 'Shop chưa bật thanh toán QR.';
       }
 
+      // Mã giảm giá: server tính, trang chỉ hiển thị
+      let ma = null, lanKiem = 0;
+      const maO = document.getElementById('ma'), maNut = document.getElementById('ma-nut'), maTin = document.getElementById('ma-tin');
+      function baoMa(text, cls) { maTin.textContent = text; maTin.className = cls; maTin.hidden = !text; }
+      function boMa() { ma = null; lanKiem++; maO.value = ''; maO.readOnly = false; maNut.textContent = 'Áp dụng'; baoMa('', ''); try { localStorage.removeItem('ma-giam-gia'); } catch {} drawSummary(); }
+      async function kiemMa(code) {
+        const lan = ++lanKiem;
+        maNut.disabled = true;
+        try {
+          const kq = await api('/api/ma-giam-gia/kiem-tra', { method: 'POST', body: JSON.stringify({ code, items: Cart.get(), phone: form.elements.phone.value }) });
+          if (lan !== lanKiem) return;
+          ma = kq; maO.value = kq.code; maO.readOnly = true; maNut.textContent = 'Bỏ mã';
+          baoMa(`Đã áp dụng: ${kq.label}.${kq.canSdt ? ' Shop sẽ kiểm tra lại theo số điện thoại đặt hàng.' : ''}`, 'duoc');
+        } catch (e) {
+          if (lan !== lanKiem) return;
+          ma = null; maO.readOnly = false; maNut.textContent = 'Áp dụng'; baoMa(e.message, 'loi');
+        } finally { maNut.disabled = false; if (lan === lanKiem) drawSummary(); }
+      }
+      maNut.addEventListener('click', () => {
+        if (ma) return boMa();
+        if (maO.value.trim()) kiemMa(maO.value); else baoMa('Bạn nhập mã trước nhé.', 'loi');
+      });
+      maO.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!ma) maNut.click(); } });
+      form.elements.phone.addEventListener('change', () => { if (ma) kiemMa(ma.code); });
+
       function drawSummary() {
         const lines = Cart.lines();
         if (!lines.length) {
@@ -107,9 +138,15 @@
         const ship = shippingFor(sub);
         document.getElementById('subtotal').textContent = formatVND(sub);
         document.getElementById('ship').textContent = ship ? formatVND(ship) : 'Miễn phí';
-        document.getElementById('total').textContent = formatVND(sub + ship);
+        document.getElementById('giam-dong').hidden = !ma;
+        if (ma) { document.getElementById('giam-ten').textContent = `Mã ${ma.code}`; document.getElementById('giam').textContent = `-${formatVND(ma.amount)}`; }
+        document.getElementById('total').textContent = formatVND(sub + ship - (ma ? ma.amount : 0));
       }
       drawSummary();
+      // Khách vào từ link có sẵn mã (?ma=...): điền giúp
+      let maSan = '';
+      try { maSan = localStorage.getItem('ma-giam-gia') || ''; } catch {}
+      if (maSan && Cart.lines().length) { maO.value = maSan; kiemMa(maSan); }
       // Enter trong ô số lượng: chỉ đổi số lượng, không gửi đơn
       document.getElementById('lines')?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); }
@@ -136,7 +173,7 @@
       if (Cart.lines().length) track('checkout', { items: cartItems() });
       // Nếu khách sửa giỏ ở ngăn giỏ hàng trượt, cập nhật lại tóm tắt
       const origSave = Cart.save;
-      Cart.save = (items) => { origSave(items); drawSummary(); syncCart(); };
+      Cart.save = (items) => { origSave(items); drawSummary(); if (ma && Cart.lines().length) kiemMa(ma.code); syncCart(); };
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -160,6 +197,7 @@
               cartToken: localStorage.getItem(GIO_KEY) || '',
               items: Cart.get(),
               paymentMethod: form.elements.pay.value,
+              ...(ma ? { maGiamGia: ma.code } : {}),
               nguon: orderSource(),
             }),
           });
@@ -167,6 +205,7 @@
           const mine = JSON.parse(localStorage.getItem('don-cua-toi') || '[]');
           localStorage.setItem('don-cua-toi', JSON.stringify([code, ...mine].slice(0, 20)));
           track('purchase', { items: bought, value: total, orderCode: code });
+          try { localStorage.removeItem('ma-giam-gia'); } catch {}
           Cart.clear();
           clearTimeout(syncTimer);
           localStorage.removeItem(GIO_KEY);
@@ -178,6 +217,7 @@
           errorBox.hidden = false;
           btn.disabled = false;
           btn.textContent = 'Đặt hàng';
+          if (ma) kiemMa(ma.code); // mã không còn dùng được thì tổng tiền cập nhật ngay
         }
       });
     });

@@ -191,6 +191,7 @@ function writeJson(file, data) {
 
 const getProducts = () => readJson(PRODUCTS_FILE, []);
 const getOrders = () => readJson(ORDERS_FILE, []);
+const coupons = require('./ma-giam-gia')({ dataDir: DATA_DIR, readJson, writeJson, getOrders });
 const saveOrders = (orders) => writeJson(ORDERS_FILE, orders);
 const saveProducts = (products) => writeJson(PRODUCTS_FILE, products);
 const getPosts = () => readJson(POSTS_FILE, []);
@@ -271,6 +272,7 @@ function publicOrder(order) {
     items: order.items,
     subtotal: order.subtotal,
     shippingFee: order.shippingFee,
+    ...(order.discount ? { discount: { code: order.discount.code, amount: order.discount.amount } } : {}),
     total: order.total,
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
@@ -370,6 +372,14 @@ app.post('/api/orders', (req, res) => {
   const shippingFee = subtotal >= shipping.freeFrom ? 0 : shipping.fee;
 
   const orders = getOrders();
+  // Mã giảm giá: kiểm tra và tính lại trên server (xem ma-giam-gia.js)
+  let discount = null;
+  if (req.body.maGiamGia) {
+    try { ({ discount } = coupons.apDung(req.body.maGiamGia, { subtotal, shippingFee, phone, orders })); }
+    catch (e) { return sendError(res, e); }
+  }
+  const total = subtotal + shippingFee - (discount ? discount.amount : 0);
+  if (total === 0 && paymentMethod === 'qr') return res.status(400).json({ error: 'Đơn này 0đ nên không cần chuyển khoản, bạn chọn COD nhé.' });
   const order = {
     code: newOrderCode(orders),
     createdAt: new Date().toISOString(),
@@ -377,7 +387,8 @@ app.post('/api/orders', (req, res) => {
     items: orderItems,
     subtotal,
     shippingFee,
-    total: subtotal + shippingFee,
+    ...(discount ? { discount } : {}),
+    total,
     paymentMethod,
     // COD: thu tiền khi giao. QR: chờ chuyển khoản.
     paymentStatus: 'chua_thanh_toan',
@@ -895,6 +906,25 @@ async function saveUpload(dataUrl) {
   fs.writeFileSync(path.join(UPLOAD_DIR, file), small.buf);
   return `/uploads/${file}`;
 }
+// ---------------- Mã giảm giá (xem ma-giam-gia.js) ----------------
+coupons.routes(app, {
+  requireAdmin, sendError,
+  tamTinh(items) {
+    const products = getProducts();
+    const subtotal = (Array.isArray(items) ? items : []).slice(0, 100).reduce((s, it) => {
+      const p = products.find((x) => x.id === (it && it.id));
+      return s + (p ? p.price * Math.min(Math.max(Number.parseInt(it.qty, 10) || 0, 0), 20) : 0);
+    }, 0);
+    const { shipping } = getSite(products);
+    return { subtotal, shippingFee: subtotal >= shipping.freeFrom ? 0 : shipping.fee };
+  },
+  // Người đăng ký nhận email, trừ người đã hủy nhận
+  getEmails() {
+    const huy = new Set(readJson(path.join(DATA_DIR, 'email-unsub.json'), []));
+    return readJson(path.join(DATA_DIR, 'subscribers.json'), []).map((s) => s.email).filter((e) => !huy.has(e));
+  },
+});
+
 app.post(UPLOAD_PATH, requireAdmin, express.json({ limit: '8mb' }), async (req, res) => {
   try { res.status(201).json({ url: await saveUpload(req.body?.dataUrl) }); } catch (e) { sendError(res, e); }
 });

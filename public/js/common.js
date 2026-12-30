@@ -740,6 +740,11 @@ async function startPage({ needProducts = true } = {}) {
   renderFooter();
   renderDrawer();
   startCounting();
+  // Link có sẵn mã giảm giá (?ma=...): nhớ lại, trang thanh toán tự điền
+  const maLink = (new URLSearchParams(location.search).get('ma') || '').toUpperCase();
+  if (/^[A-Z0-9]{3,20}$/.test(maLink)) {
+    try { localStorage.setItem('ma-giam-gia', maLink); toast(`Đã nhận mã ${maLink}, sẽ tự điền khi thanh toán`); } catch {}
+  }
 }
 
 // ---------- Ảnh bìa động (khi chưa có ảnh banner) & nền mờ 3 thẻ bộ môn ----------

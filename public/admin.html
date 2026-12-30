@@ -20,6 +20,7 @@
         <button class="admin-tab" data-tab="revenue">📊 Doanh thu</button>
         <button class="admin-tab" data-tab="orders">📦 Đơn hàng</button>
         <button class="admin-tab" data-tab="products">🏷️ Sản phẩm</button>
+        <button class="admin-tab" data-tab="coupons">🎟️ Mã giảm giá</button>
         <button class="admin-tab" data-tab="reviews">⭐ Đánh giá &amp; Email</button>
         <button class="admin-tab" data-tab="blog">📝 Blog</button>
         <button class="admin-tab" data-tab="site">⚙️ Cài đặt web</button>
@@ -37,6 +38,7 @@
   <script src="/js/admin-site.js"></script>
   <script src="/js/admin-blog.js"></script>
   <script src="/js/admin-reviews.js"></script>
+  <script src="/js/admin-ma-giam-gia.js"></script>
   <script src="/js/admin-video.js"></script>
   <script src="/js/admin-doanh-thu.js"></script>
   <script src="/js/admin-luot-xem.js"></script>
@@ -144,7 +146,7 @@
                       el('div', { style: 'color:var(--muted);font-size:13px;max-width:220px' }, o.customer.address),
                       o.customer.note ? el('div', { style: 'font-size:12px;color:var(--orange-dark)' }, '📝 ' + o.customer.note) : ''),
                     el('td', {}, ...o.items.map((i) => el('div', {}, `${i.name}${variantLabel(i) ? ` (${variantLabel(i)})` : ''} × ${i.qty}`))),
-                    el('td', {}, el('b', {}, formatVND(o.total))),
+                    el('td', {}, el('b', {}, formatVND(o.total)), o.discount ? el('div', { style: 'color:var(--muted);font-size:12px' }, `Mã ${o.discount.code}: -${formatVND(o.discount.amount)}`) : ''),
                     el('td', {},
                       el('div', { style: 'font-size:12px;margin-bottom:4px' }, o.paymentMethod === 'cod' ? '💵 COD' : '📱 QR'),
                       selectFor(o.code, o.paymentStatus, PAYMENT_LABEL, 'paymentStatus'),
@@ -695,6 +697,7 @@
       if (name === 'revenue') renderRevenue(main, { adminApi, openOrders: (f) => { filter = f; showTab('orders'); } });
       else if (name === 'products') loadProducts();
       else if (name === 'site') renderSiteSettings(main, { adminApi, uploadImage });
+      else if (name === 'coupons') renderCouponsAdmin(main, { adminApi });
       else if (name === 'reviews') renderReviewsAdmin(main, { adminApi });
       else if (name === 'blog') { blogEditing = null; renderBlogAdmin(main, { adminApi, uploadImage }); }
       else load();
